@@ -51,7 +51,7 @@
 | `excludedApps` | `[]` | 무시할 앱. `"chrome"` 은 이름 일부, `"chrome.exe"` 는 정확히. 스토어 앱은 앱 ID |
 | `layouts` | 6개 | 레이아웃. `"columns": [2, 1]`(2:1 두 칸), `"rows"`, 둘 다 쓰면 격자, 또는 `"zones": [[왼쪽, 위, 오른쪽, 아래], …]`(0~1 비율) |
 | `monitors` | 가로·세로 | 모니터별 레이아웃 목록. `"monitor"` 는 모니터 식별자(로그 파일 첫머리) 또는 `primary`·`landscape`·`portrait`·`default` |
-| `updateCheckEnabled` | `true` | 시작할 때 GitHub에서 새 버전을 한 번 확인. `false` 면 인터넷에 접속하지 않음 |
+| `updateCheckEnabled` | `false` | `true` 면 시작할 때 GitHub에서 새 버전을 한 번 확인합니다. 켜면 Windows가 HTTPS 인증서 확인 기록(`AppData\LocalLow\Microsoft\CryptnetFlushCache`)을 남길 수 있어 기본은 꺼 두었습니다 |
 | `logLevel` | `"info"` | 로그(`Tessella_log.txt`) 자세한 정도. 창 제목은 적지 않습니다 |
 
 ### 다른 창 관리 도구와 함께 쓰기

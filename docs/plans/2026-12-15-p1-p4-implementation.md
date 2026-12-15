@@ -75,7 +75,11 @@
 - 작업 이름 `Tessella (<사용자 이름>)` — 같은 PC 의 다른 사용자 작업과 겹치지 않게
 - 로그온 5초 뒤 시작, 이미 떠 있으면 새로 띄우지 않음, 배터리·실행 시간 제한 없음
 
+### 그리기 방식 (흔적 검사 뒤 바꿈)
+- 미리보기·구역 표시를 Direct2D **소프트웨어** 렌더 타깃으로 그린다. 처음(그래픽 카드)에는 Sandbox 흔적 검사에서 AMD 드라이버 셰이더 캐시(%LOCALAPPDATA%\AMD\DxCache\*.parc)를 Tessella 프로세스가 만들었다(포터블 규칙상 Tessella 흔적). CLAUDE.md 기술 스택 줄도 고쳤다 [바꾸기 쉬움 — 상수 하나]
+
 ### CFG-09 업데이트 확인
+- **기본값을 끔으로 바꿨다(사용자 결정 대기).** Sandbox 흔적 검사에서 HTTPS 인증서 확인이 %USERPROFILE%\AppData\LocalLow\Microsoft\CryptnetFlushCache\ 를 남겼다(Tessella 프로세스, 프로세스별 기록). features.md CFG-09 가 「흔적이 나오면 기본값을 사용자와 다시 정한다」고 정해 두었으므로 그때까지 안전한 쪽으로 둔다 [바꾸기 쉬움]
 - `api.github.com/repos/joujin-git/Tessella/releases/latest`(정식 릴리즈만), 시간 제한 5·5·5·10초, 받은 주소가 github.com 이 아니면 저장소 릴리즈 페이지로 대신. 릴리즈가 없으면(404) 아무것도 안 함
 
 ### CFG-11 관리자 권한으로 실행

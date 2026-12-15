@@ -22,7 +22,7 @@ internal static unsafe class Launcher
     public static string? OpenInNotepad(string path)
     {
         string notepad = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "notepad.exe");
-        if (ProcessInfo.IsSelfElevated)
+        if (ProcessInfo.IsSelfElevated && !ShellIsElevated())
         {
             if (TryStartAsShellUser(notepad, $"\"{notepad}\" \"{path}\"")) return null;
             Log.Warn("could not open notepad without elevation — showing the file in Explorer instead");
@@ -34,7 +34,7 @@ internal static unsafe class Launcher
     public static void OpenUrl(string url)
     {
         if (!url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return;
-        if (ProcessInfo.IsSelfElevated)
+        if (ProcessInfo.IsSelfElevated && !ShellIsElevated())
         {
             // 탐색기에 주소를 넘기면 기본 브라우저가 일반 권한으로 열린다.
             if (TryStartAsShellUser(Explorer, $"\"{Explorer}\" \"{url}\"")) return;
@@ -49,6 +49,20 @@ internal static unsafe class Launcher
         {
             Log.Warn($"open url failed: {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// 바탕화면 셸(탐색기)도 관리자 권한인가 — UAC 가 꺼진 관리자 계정이나 Windows Sandbox 처럼 모든 프로그램이 관리자 권한인 환경.
+    /// 그때는 낮출 일반 권한이 따로 없으므로 그대로 연다(탐색기 창으로 보여 주는 예비 방법은 탐색기 보기 기록을 남긴다 — 2026-12-15 흔적 검사).
+    /// </summary>
+    private static bool ShellIsElevated()
+    {
+        HWND shell = PInvoke.GetShellWindow();
+        if (shell.IsNull) return false;
+        uint pid = 0;
+        PInvoke.GetWindowThreadProcessId(shell, &pid);
+        ProcessFacts f = ProcessInfo.Get(pid);
+        return f.IntegrityKnown && f.IntegrityLevel >= ProcessInfo.IntegrityHigh;
     }
 
     private static string Explorer => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");

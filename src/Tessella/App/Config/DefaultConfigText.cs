@@ -64,7 +64,8 @@ internal static class DefaultConfigText
   ],
 
   // 시작할 때 GitHub 에서 새 버전을 한 번 확인합니다. false 면 인터넷에 접속하지 않습니다.
-  "updateCheckEnabled": true,
+  // 켜면 Windows 가 HTTPS 인증서 확인 기록(AppData\LocalLow\Microsoft\CryptnetFlushCache)을 남길 수 있습니다.
+  "updateCheckEnabled": false,
 
   // 로그 수준: "debug", "info", "warn", "error" (로그: exe 옆 Tessella_log.txt — 창 제목은 적지 않음)
   "logLevel": "info"
@@ -126,7 +127,8 @@ internal static class DefaultConfigText
   ],
 
   // Check GitHub once at startup for a new version. false means Tessella never goes online.
-  "updateCheckEnabled": true,
+  // When on, Windows may keep an HTTPS certificate cache (AppData\LocalLow\Microsoft\CryptnetFlushCache).
+  "updateCheckEnabled": false,
 
   // Log level: "debug", "info", "warn", "error" (log: Tessella_log.txt next to the exe — window titles are never written)
   "logLevel": "info"

@@ -17,7 +17,8 @@ namespace Tessella.Core.Rendering;
 /// <summary>
 /// 화면 위에 반투명하게 그리는 Tessella 자신의 창(미리보기 테두리 MAG-01, 구역 표시 VIS-02).
 /// <list type="bullet">
-/// <item>Direct2D 로 그린다(CLAUDE.md 기술 스택 — 그래픽 카드 사용). DC 렌더 타깃(기본 형식: 그래픽 카드가 있으면 하드웨어)으로 32비트 DIB 에 그리고
+/// <item>Direct2D **소프트웨어** 렌더 타깃으로 그린다(그래픽 카드를 쓰지 않는다). 2026-12-15 Sandbox 흔적 검사에서 그래픽 카드 그리기가 AMD 드라이버의
+/// 셰이더 캐시(%LOCALAPPDATA%\AMD\DxCache)를 남겼다 — 포터블 규칙상 Tessella 흔적이다. 테두리·반투명 사각형뿐이라 CPU 로도 빠르다. DC 렌더 타깃으로 32비트 DIB 에 그리고
 /// <c>UpdateLayeredWindow</c> 로 픽셀마다 투명도를 준다.</item>
 /// <item>클릭이 통과하고(WS_EX_TRANSPARENT) 활성화되지 않으며(WS_EX_NOACTIVATE) 작업 표시줄·Alt+Tab 에 나오지 않는다(WS_EX_TOOLWINDOW).</item>
 /// <item>그림은 내용이 바뀔 때만 다시 그린다. 같은 크기로 자리만 옮길 때는 <see cref="MoveTo"/> 로 위치만 바꾼다.</item>
@@ -176,7 +177,7 @@ internal sealed unsafe class LayeredOverlay : IDisposable
 
         var props = new D2D1_RENDER_TARGET_PROPERTIES
         {
-            type = D2D1_RENDER_TARGET_TYPE.D2D1_RENDER_TARGET_TYPE_DEFAULT,
+            type = D2D1_RENDER_TARGET_TYPE.D2D1_RENDER_TARGET_TYPE_SOFTWARE, // 그래픽 드라이버 캐시 흔적을 남기지 않게(위 설명)
             pixelFormat = new D2D1_PIXEL_FORMAT
             {
                 format = DXGI_FORMAT.DXGI_FORMAT_B8G8R8A8_UNORM,

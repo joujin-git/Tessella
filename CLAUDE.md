@@ -17,7 +17,7 @@
 
 - C# / .NET 10, NativeAOT 단일 exe, `win-x64`만. 대상 OS는 Windows 11. 폴더는 `src/Tessella/`(앱)·`tests/Tessella.Tests/`(xUnit)
 - Win32 API 선언은 CsWin32로 생성한다(AOT 모드). exe에 들어가는 외부 NuGet 패키지는 0개 — 빌드 전용 도구와 테스트 도구만 허용한다
-- WinForms·WPF는 쓰지 않는다. 설정 창은 없고 설정 파일과 트레이 메뉴만 쓴다(시스템 옵션은 트레이에서 켠 PC에서만 — `docs/features.md` 3절). 미리보기 테두리·구역 표시는 Direct2D(그래픽 카드 사용)로 그린다. 글자·효과를 넣을 때는 `spikes/D2DTrace`로 흔적을 다시 잰다
+- WinForms·WPF는 쓰지 않는다. 설정 창은 없고 설정 파일과 트레이 메뉴만 쓴다(시스템 옵션은 트레이에서 켠 PC에서만 — `docs/features.md` 3절). 미리보기 테두리·구역 표시는 Direct2D **소프트웨어** 렌더 타깃으로 그린다(그래픽 카드 그리기는 AMD 드라이버 셰이더 캐시를 남김 — 2026-12-15 Sandbox). 그리기를 바꾸면 `tools/TraceCheck`로 흔적을 다시 잰다
 - 화면 문구는 한국어·영어(자동/선택), 로그와 설정 키는 영어. 버전은 네 자리(`0.1.0.0`). 라이선스는 GPL-3.0-or-later
 - 빌드와 동작 테스트는 Windows에서만 한다. NativeAOT는 다른 OS용 크로스 컴파일을 지원하지 않고, 창 훅은 실제 데스크톱이 있어야 테스트할 수 있다
 

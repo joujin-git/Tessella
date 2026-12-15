@@ -25,7 +25,7 @@ internal readonly record struct MouseHookEvent(MouseHookEventKind Kind, int X, i
 /// 끄는 동안에만 거는 저수준 마우스 훅(WH_MOUSE_LL, docs/portable-design.md 3절).
 /// <list type="bullet">
 /// <item>전용 스레드에서 건다. 콜백은 판단 몇 개와 큐 넣기만 하고 바로 반환한다 — 콜백이 늦으면 Windows 가 훅을 건너뛰거나 뺀다(CLAUDE.md 구현 원칙).</item>
-/// <item>보조 버튼(보통 오른쪽) 누름·뗌을 삼킬지 정한다(ZONE-01). 삼킨 누름의 뗌은 끌기가 끝난 뒤에 와도 삼킨다 — 뗌만 새면 앱에 오른쪽 클릭 메뉴가 뜬다.</item>
+/// <item>보조 버튼 누름·뗌을 삼킬지 정한다(ZONE-01). 훅 메시지는 논리 버튼이라 왼손잡이 설정에서도 보조 버튼 = WM_RBUTTON* 이다. 삼킨 누름의 뗌은 끌기가 끝난 뒤에 와도 삼킨다 — 뗌만 새면 앱에 오른쪽 클릭 메뉴가 뜬다.</item>
 /// <item>훅을 푸는 때는 「끌기가 끝났고 삼키던 보조 버튼도 떼어졌을 때」다.</item>
 /// </list>
 /// </summary>
@@ -178,10 +178,11 @@ internal sealed unsafe class MouseHookThread : IDisposable
         {
             uint msg = (uint)wParam.Value;
             var info = (MSLLHOOKSTRUCT*)lParam.Value;
-            bool swapped = Buttons.Swapped;
-            bool secondaryDown = msg == (swapped ? PInvoke.WM_LBUTTONDOWN : PInvoke.WM_RBUTTONDOWN);
-            bool secondaryUp = msg == (swapped ? PInvoke.WM_LBUTTONUP : PInvoke.WM_RBUTTONUP);
-            bool primaryUp = msg == (swapped ? PInvoke.WM_RBUTTONUP : PInvoke.WM_LBUTTONUP);
+            // 저수준 훅은 버튼 바꿈(왼손잡이)이 이미 적용된 「논리」 버튼으로 받는다 — 보조 버튼은 늘 WM_RBUTTON*.
+            // (GetAsyncKeyState 는 반대로 물리 버튼 기준이다 — Buttons. 2026-12-15 Sandbox 버튼 바꿈 실험으로 확인)
+            bool secondaryDown = msg == PInvoke.WM_RBUTTONDOWN;
+            bool secondaryUp = msg == PInvoke.WM_RBUTTONUP;
+            bool primaryUp = msg == PInvoke.WM_LBUTTONUP;
 
             if (secondaryDown && _swallowEnabled != 0 && InAreas(info->pt.X, info->pt.Y))
             {

@@ -32,8 +32,12 @@ internal sealed class AppConfig
     /// <summary>모니터별 레이아웃 목록(MON-01).</summary>
     public List<MonitorLayoutsConfig> Monitors { get; set; } = DefaultMonitors();
 
-    /// <summary>시작할 때 GitHub 에서 새 버전을 한 번 확인한다(CFG-09).</summary>
-    public bool UpdateCheckEnabled { get; set; } = true;
+    /// <summary>
+    /// 시작할 때 GitHub 에서 새 버전을 한 번 확인한다(CFG-09). 기본 끔 — 2026-12-15 흔적 검사에서 HTTPS 인증서 확인이
+    /// %USERPROFILE%\AppData\LocalLow\Microsoft\CryptnetFlushCache 를 남겨서, 「흔적이 나오면 기본값을 사용자와 다시 정한다」(features.md CFG-09)에 따라
+    /// 사용자가 정하기 전까지 안전한 쪽으로 둔다.
+    /// </summary>
+    public bool UpdateCheckEnabled { get; set; }
 
     /// <summary>로그 수준 — debug·info·warn·error.</summary>
     public string LogLevel { get; set; } = "info";

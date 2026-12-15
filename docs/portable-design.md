@@ -47,7 +47,7 @@ Tessella가 쓰지 않아도 Windows가 모든 프로그램에 대해 남기는 
 | 실행 기록 | `C:\Windows\Prefetch`, BAM(`HKLM\SYSTEM\CurrentControlSet\Services\bam`), Amcache | Windows가 실행한 프로그램마다 기록한다. 이 노트북에서 Prefetch가 켜져 있고(`EnablePrefetcher=3`) BAM 키가 있음을 확인했다. 내용은 관리자 권한이 있어야 볼 수 있다 |
 | 탐색기 실행 기록 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist`, 최근 항목, 점프 목록 | 탐색기에서 더블클릭해 실행했을 때 |
 
-- 그래픽 드라이버의 셰이더 캐시(`%LOCALAPPDATA%\D3DSCache`, `%LOCALAPPDATA%\AMD\DxCache` 등)는 **예외가 아니다**. Tessella가 그래픽 카드로 그려서 생기는 흔적이므로 Tessella 책임이다. 이 노트북에는 GPU를 쓴 앱마다 `D3DSCache` 아래 폴더가 생겨 있다(2026-12-11 기준 9개). 2026-12-11 실험에서 Direct2D로 사각형·타원을 그렸을 때는 이런 캐시가 생기지 않았다(11절, `spikes/README.md`)
+- 그래픽 드라이버의 셰이더 캐시(`%LOCALAPPDATA%\D3DSCache`, `%LOCALAPPDATA%\AMD\DxCache` 등)는 **예외가 아니다**. Tessella가 그래픽 카드로 그려서 생기는 흔적이므로 Tessella 책임이다. 2026-12-15 Sandbox(AMD 그래픽이 보임) 흔적 검사에서 그래픽 카드 그리기가 `AMD\DxCache\*.parc` 를 만든 것을 프로세스별 기록으로 확인해 소프트웨어 그리기로 바꿨다(11절). 이 노트북에는 GPU를 쓴 앱마다 `D3DSCache` 아래 폴더가 생겨 있다(2026-12-11 기준 9개). 2026-12-11 실험에서 Direct2D로 사각형·타원을 그렸을 때는 이런 캐시가 생기지 않았다(11절, `spikes/README.md`)
 - exe 아이콘(2026-12-15 추가, `tools/IconGen`)은 탐색기가 아이콘 캐시(`%LOCALAPPDATA%\Microsoft\Windows\Explorer\iconcache_*.db`)에 적을 수 있다. 탐색기에 보이는 모든 exe에 생기는 Windows 기록인지 첫 흔적 검사(P1)에서 확인하고, 그렇다면 위 예외 목록에 넣을지 사용자와 정한다
 - "흔적 제거" 메뉴는 이 예외 목록을 지우지 않는다. Windows가 관리하는 기록이고, Tessella가 떠 있는 동안에는 다시 만들어지기 때문이다
 
@@ -157,7 +157,7 @@ Tessella가 쓰지 않아도 Windows가 모든 프로그램에 대해 남기는 
 | Win32 API 선언 | CsWin32 (Microsoft 공식 소스 생성기) | Tessella는 창·훅·DWM·가상 데스크톱·Direct2D까지 다뤄 선언할 API가 많고 COM 방식 API가 섞인다. 손으로 쓰면 COM 함수 표 순서 실수가 실행 중 충돌로 이어진다. 빌드할 때만 쓰고 exe에는 아무것도 더하지 않는다 |
 | 외부 NuGet | exe에 들어가는 패키지 0개. 빌드 전용 도구(CsWin32)와 테스트 도구(xUnit)만 허용. 패키지 원본은 저장소의 `NuGet.config`로 nuget.org 하나만 쓴다 | 남의 코드가 exe에 섞이지 않아 흔적·보안·크기를 통제하기 쉽다. 설정 JSON(System.Text.Json 소스 생성)과 로그는 .NET 기본 기능으로 한다 |
 | 설정 화면 | 없음 — 설정 파일(`Tessella_config.json`)만 (2026-12-12 결정). 시스템 옵션(CFG-07·08·11)은 트레이 메뉴에서만 켜고 끈다(2026-12-15 결정, 1절) | 기능을 줄여 설정 항목이 적다. 설정 창을 만드는 비용에 비해 얻는 것이 작다. 트레이 메뉴에 「설정 파일 열기」를 둔다 |
-| 미리보기 테두리·구역 표시 | Direct2D, 그래픽 카드 사용 (기본 렌더 타깃) | 화면 품질(반투명·가장자리·애니메이션)이 가장 좋다. 2026-12-11 흔적 실험에서 그래픽 카드·소프트웨어 모드 모두 그래픽 캐시·레지스트리·AppData 흔적이 0건이었다(아래) |
+| 미리보기 테두리·구역 표시 | Direct2D **소프트웨어** 렌더 타깃(그래픽 카드 안 씀 — 2026-12-15 변경) | 반투명·부드러운 가장자리를 Direct2D 로 그린다. 처음에는 그래픽 카드(기본 렌더 타깃)였지만, 2026-12-15 Sandbox 흔적 검사에서 Tessella 프로세스가 AMD 드라이버 셰이더 캐시(`%LOCALAPPDATA%\AMD\DxCache\*.parc`)를 만들어 소프트웨어로 바꿨다. 2026-12-11 실험(NVIDIA)에서는 두 모드 모두 0건이었다(아래). 테두리·반투명 사각형뿐이라 CPU 로 충분하다 |
 | 화면 언어 | 한국어·영어 (자동/한국어/영어 선택) | 화면 문구는 처음부터 한 곳(문구 표)에 모은다. 로그와 설정 파일 키는 영어 |
 | 폴더 | `src/Tessella/`(앱 — `Core/` Windows 기반, `App/` Tessella 기능, App→Core 한 방향), `tests/Tessella.Tests/`(xUnit v2), `spikes/`(결정용 실험, 솔루션 밖), `tools/`(개발 도구 — 아이콘 생성 등, 솔루션 밖), 솔루션 `Tessella.slnx` | 앱 빌드에 테스트·실험 코드가 섞이지 않는다. 저널·훅 같은 기반이 기능 코드에 섞이지 않는다 |
 | 버전 | 네 자리(`0.1.0.0`) — csproj·git 태그·변경 기록·릴리즈 제목 모두 같은 형식 | KoEnVue와 같은 규칙. Windows 파일 버전 표시와 그대로 맞는다 |

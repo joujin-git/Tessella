@@ -59,6 +59,7 @@ $fileRoots = @(
     $env:ProgramData,
     'C:\Windows\System32\Tasks',
     'C:\Tessella',
+    'C:\Tessella5',
     'C:\T\app'
 )
 
@@ -135,13 +136,17 @@ function Read-Events([string]$xmlPath, $pids) {
     $list = New-Object System.Collections.Generic.List[object]
     $total = 0
     $evt = $null; $dataName = $null
-    while ($r.Read()) {
+    # ReadElementContentAsString leaves the reader ON the next node - do not Read() again then, or every other
+    # sibling (Data field) is skipped (first version of this script lost KeyName/FileObject that way).
+    $moved = $false
+    while ($moved -or $r.Read()) {
+        $moved = $false
         if ($r.NodeType -eq 'Element') {
             switch ($r.LocalName) {
                 'Event' { $evt = @{ Id = 0; Pid = 0; Data = @{} }; $total++ }
-                'EventID' { if ($evt) { $evt.Id = [int]$r.ReadElementContentAsString() } }
+                'EventID' { if ($evt) { $evt.Id = [int]$r.ReadElementContentAsString(); $moved = $true } }
                 'Execution' { if ($evt) { $evt.Pid = [int]$r.GetAttribute('ProcessID') } }
-                'Data' { $dataName = $r.GetAttribute('Name'); if ($evt -and $dataName) { $evt.Data[$dataName] = $r.ReadElementContentAsString() } }
+                'Data' { $dataName = $r.GetAttribute('Name'); if ($evt -and $dataName) { $evt.Data[$dataName] = $r.ReadElementContentAsString(); $moved = $true } }
             }
         }
         elseif ($r.NodeType -eq 'EndElement' -and $r.LocalName -eq 'Event') {
@@ -172,6 +177,8 @@ function Report-Etw($pids) {
         }
     }
     Log "  registry: $($reg.Total) events in trace, $($reg.Events.Count) from Tessella, $($regLines.Count) writes"
+    $fields = @{}; foreach ($e in $reg.Events) { $fields["$($e.Id): $((@($e.Data.Keys) | Sort-Object) -join ",")"] = 1 }
+    Log "  registry event fields: $((@($fields.Keys) | Sort-Object) -join " | ")"
     $regLines | Group-Object | Sort-Object Name | ForEach-Object { "{0,5} {1}" -f $_.Count, $_.Name } | Set-Content (Join-Path $out 'etw-registry.txt') -Encoding UTF8
     foreach ($x in ($regLines | Sort-Object -Unique | Select-Object -First 40)) { Log "    $x" }
 
@@ -183,7 +190,8 @@ function Report-Etw($pids) {
         switch ($e.Id) {
             12 { if ($d['FileObject']) { $names[$d['FileObject']] = $d['FileName'] } }
             30 { $fileLines.Add("CreateNew $($d['FileName'])"); if ($d['FileObject']) { $names[$d['FileObject']] = $d['FileName'] } }
-            16 { $n = $names[$d['FileObject']]; if (-not $n) { $n = "(object $($d['FileObject']))" }; $fileLines.Add("Write $n") }
+            10 { if ($d['FileKey']) { $names[$d['FileKey']] = $d['FileName'] } }
+            16 { $n = $names[$d['FileObject']]; if (-not $n) { $n = $names[$d['FileKey']] }; if (-not $n) { $n = "(object $($d['FileObject']))" }; $fileLines.Add("Write $n") }
             26 { $fileLines.Add("Delete $($d['FilePath'])") }
             27 { $fileLines.Add("Rename $($d['FilePath'])") }
             19 { $fileLines.Add("Rename $($d['FileName'])") }
@@ -263,6 +271,16 @@ Log "  snap after CFG-07 attempt in read-only folder: arranging=$([W]::Spi(0x82)
 Close-Tessella $p
 Log "  files in read-only folder: $((Get-ChildItem 'C:\T\app' -Force | ForEach-Object Name) -join ', ')"
 
+# 5) update check turned on (CFG-09 is off by default since 2026-12-15 - this run shows what turning it on leaves)
+Log '== run 5: update check on (opt-in)'
+New-Item -ItemType Directory -Force -Path 'C:\Tessella5' | Out-Null
+Copy-Item 'C:\T\app\Tessella.exe' 'C:\Tessella5\Tessella.exe'
+Set-Content -LiteralPath 'C:\Tessella5\Tessella_config.json' -Value '{ "updateCheckEnabled": true }' -Encoding ASCII
+$p5 = Start-Process 'C:\Tessella5\Tessella.exe' -ArgumentList '--instance-tag', 'upd', '--no-dialogs' -PassThru
+Start-Sleep -Seconds 10
+Close-Tessella $p5
+Log "  update check log: $((Get-Content 'C:\Tessella5\Tessella_log.txt' | Select-String 'update check') -join ' / ')"
+if (Test-Path 'C:\Tessella5\Tessella_log.txt') { Copy-Item 'C:\Tessella5\Tessella_log.txt' (Join-Path $out 'tessella-log-update.txt') }
 Stop-Etw
 Start-Sleep -Seconds 3
 $C = Get-Snap
@@ -275,11 +293,16 @@ $D = Get-Snap
 Compare-Snap $C $D 'snapshot positive control (expect HKCU key + LOCALAPPDATA file)' 'snap-positive.txt'
 
 $pids = New-Object 'System.Collections.Generic.HashSet[int]'
-foreach ($lf in @('C:\Tessella\Tessella_log.txt', "$etwDir\e2e\Tessella_log.txt", "$etwDir\e2eswap\Tessella_log.txt")) {
+foreach ($lf in @('C:\Tessella\Tessella_log.txt', "$etwDir\e2e\Tessella_log.txt", "$etwDir\e2eswap\Tessella_log.txt", 'C:\Tessella5\Tessella_log.txt')) {
     if (Test-Path $lf) { foreach ($m in (Select-String -Path $lf -Pattern ' pid=(\d+) ')) { [void]$pids.Add([int]$m.Matches[0].Groups[1].Value) } }
 }
 $pids.Add($p.Id) | Out-Null  # read-only run has no log file
 Report-Etw $pids
+
+# Tessella logs (what Tessella decided - e.g. which launcher path it took)
+foreach ($pair in @(@('C:\Tessella\Tessella_log.txt', 'tessella-log-run1.txt'), @("$etwDir\e2e\Tessella_log.txt", 'tessella-log-e2e.txt'), @("$etwDir\e2eswap\Tessella_log.txt", 'tessella-log-swap.txt'))) {
+    if (Test-Path $pair[0]) { Copy-Item $pair[0] (Join-Path $out $pair[1]) }
+}
 
 Log "end: $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')"
 Set-Content -LiteralPath (Join-Path $out 'DONE') -Value 'ok'
