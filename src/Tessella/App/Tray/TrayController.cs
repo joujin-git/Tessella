@@ -47,7 +47,7 @@ internal sealed unsafe class TrayController : IDisposable
     private readonly NotifyIcon _icon;
     private readonly TrayIconImages _images = new();
     private readonly UpdateChecker _update = new();
-    private string? _notice;
+    private Func<string>? _notice;
     private bool _badge;
     private int _addRetries;
 
@@ -59,7 +59,7 @@ internal sealed unsafe class TrayController : IDisposable
         _options = options;
         _notices = notices;
         _icon = new NotifyIcon(owner, WmTray, TrayIconId);
-        if (notices.Notice is not null) SetNotice(notices.Notice);
+        if (notices.Notice is { } n) SetNotice(n);
     }
 
     public Func<bool> PausedProvider { get; set; } = () => false;
@@ -95,13 +95,14 @@ internal sealed unsafe class TrayController : IDisposable
             PInvoke.KillTimer(_owner, TimerTrayRetry);
     }
 
-    /// <summary>툴팁 둘째 줄과 점으로 알린다(풍선 알림 대신).</summary>
-    public void SetNotice(string notice)
+    /// <summary>툴팁 둘째 줄과 점으로 알린다(풍선 알림 대신). 문구는 화면 언어가 바뀌어도 따라가게 함수로 받는다.</summary>
+    public void SetNotice(Func<string> notice)
     {
-        if (_notice == notice && _badge) return;
+        string english = Strings.InEnglish(notice);
+        if (_notice is not null && _badge && Strings.InEnglish(_notice) == english) return;
         _notice = notice;
         _badge = true;
-        Log.Info($"tray notice: {notice}");
+        Log.Info($"tray notice: {english}");
         Refresh();
     }
 
@@ -112,7 +113,7 @@ internal sealed unsafe class TrayController : IDisposable
     private string Tooltip()
     {
         string head = PausedProvider() ? Strings.TipPaused : Strings.TipRunning;
-        string? line = _notice;
+        string? line = _notice?.Invoke();
         if (line is null && _config.HasError) line = Strings.TipConfigError;
         if (line is null && _notices.ReadOnly) line = Strings.TipReadOnly;
         return line is null ? head : $"{head}\n{line}";

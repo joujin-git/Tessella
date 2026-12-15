@@ -35,8 +35,10 @@ internal sealed unsafe class LayeredOverlay : IDisposable
     private HDC _memDc;
     private HBITMAP _bitmap;
     private HGDIOBJ _oldBitmap;
-    private int _width;
+    private int _width;        // 지금 그림 크기
     private int _height;
+    private int _surfaceWidth; // 만들어 둔 그림판(DIB) 크기 — 이보다 작은 그림은 다시 만들지 않고 쓴다
+    private int _surfaceHeight;
     private bool _visible;
     private RectI _bounds;
 
@@ -67,6 +69,7 @@ internal sealed unsafe class LayeredOverlay : IDisposable
         try
         {
             var target = (ID2D1RenderTarget)_target!;
+            // 그림판의 왼쪽 위 (_width × _height) 부분에만 그린다(크기 조절 중 매번 다시 만들지 않으려고 그림판은 넉넉하다).
             var rect = new RECT { left = 0, top = 0, right = _width, bottom = _height };
             _target!.BindDC(_memDc, in rect);
             target.BeginDraw();
@@ -130,8 +133,15 @@ internal sealed unsafe class LayeredOverlay : IDisposable
 
     private bool EnsureSurface(int width, int height)
     {
-        if (_target is not null && width == _width && height == _height) return true;
+        if (_target is not null && width <= _surfaceWidth && height <= _surfaceHeight)
+        {
+            _width = width;
+            _height = height;
+            return true;
+        }
         ReleaseSurface();
+        // 조금 넉넉히 잡아 크기 조절 중 몇 px 씩 커질 때마다 다시 만들지 않게 한다.
+        int surfaceWidth = (width + 255) / 256 * 256, surfaceHeight = (height + 255) / 256 * 256;
 
         if (_factory is null)
         {
@@ -148,8 +158,8 @@ internal sealed unsafe class LayeredOverlay : IDisposable
 
         var bmi = new BITMAPINFO();
         bmi.bmiHeader.biSize = (uint)sizeof(BITMAPINFOHEADER);
-        bmi.bmiHeader.biWidth = width;
-        bmi.bmiHeader.biHeight = -height; // 위에서 아래로
+        bmi.bmiHeader.biWidth = surfaceWidth;
+        bmi.bmiHeader.biHeight = -surfaceHeight; // 위에서 아래로
         bmi.bmiHeader.biPlanes = 1;
         bmi.bmiHeader.biBitCount = 32;
         bmi.bmiHeader.biCompression = 0; // BI_RGB
@@ -158,7 +168,7 @@ internal sealed unsafe class LayeredOverlay : IDisposable
         _bitmap = PInvoke.CreateDIBSection(_memDc, &bmi, DIB_USAGE.DIB_RGB_COLORS, &bits, HANDLE.Null, 0);
         if (_bitmap.IsNull)
         {
-            Log.Error($"CreateDIBSection {width}x{height} failed");
+            Log.Error($"CreateDIBSection {surfaceWidth}x{surfaceHeight} failed");
             ReleaseSurface();
             return false;
         }
@@ -188,6 +198,8 @@ internal sealed unsafe class LayeredOverlay : IDisposable
         }
         _width = width;
         _height = height;
+        _surfaceWidth = surfaceWidth;
+        _surfaceHeight = surfaceHeight;
         return true;
     }
 
@@ -215,7 +227,7 @@ internal sealed unsafe class LayeredOverlay : IDisposable
             _bitmap = default;
         }
         _oldBitmap = default;
-        _width = _height = 0;
+        _width = _height = _surfaceWidth = _surfaceHeight = 0;
     }
 
     public void Dispose()

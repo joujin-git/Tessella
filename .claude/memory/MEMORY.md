@@ -5,6 +5,9 @@
 - [폴더 이름 변경 시 Claude 흔적 2곳](claude-rename-traces.md) — ~/.claude.json(신뢰, 밖에서 고침) + 앱 「환경」(json 은 앱이 Local Storage 사본으로 되돌림 → 앱 화면에서만). 12-12 두 번째 교체에서 확정: 1.bat [3/3] 이 [완료] 를 찍어도 앱이 켜지면 되돌아감(json 은 `fileMirrored` 사본).
 - [VHDX 부팅 + Sandbox](vhd-native-boot-sandbox.md) — C: = 3단계 .vhdx 네이티브 부팅(`D:\@VHDx`, 관리 = `D:\@SCR\VHDxMgr`). 12-14 .vhdx 전환 뒤 Sandbox 정상(.vhd 시절 12-11 은 무한 재부팅). 부팅에 닿는 변경은 이 환경부터 고려.
 - [Workflow rules](feedback_workflow_rules.md) — 빌드 = debug + release publish 항상 둘 다, 커밋 = `git push` 까지 (Stop hook 이 턴 끝 자동 push). 저장소는 공개.
+- [실사용 폴더 D:\_portable\Tessella](deploy-portable-folder.md) — 최종 Release exe 를 여기 복사. Tessella_*.* 는 건드리지 않음, 떠 있으면 잠김.
+- [자율 진행 지시 → 결정 기록](autonomy-grant-record-decisions.md) — 「알아서 결정·계속」 지시 땐 인터뷰 대신 정하고 docs/plans 에 모아 검토받기. 범위 확장은 여전히 금지.
+- [AquaSnap 강제 종료 = 화면 끝 스냅 꺼짐](aquasnap-kill-dockmoving.md) — E2E 전 AquaSnap 종료 후 DockMoving·SnapSizing 을 레지스트리 값으로 복구, 끝나면 AquaSnap 재시작.
 
 아래는 KoEnVue 에서 얻은 작업 교훈 — 사례는 KoEnVue 것이지만 Tessella 에도 그대로 적용한다.
 

@@ -128,7 +128,7 @@ internal sealed unsafe class ZoneMemoryService
         if (!WindowRules.IsZoneTarget(f, s.Excluded)) return;
         if (!Memory.TryGetValue(f.AppKey, out var entry)) return;
 
-        RectI? target = Resolve(entry, s);
+        RectI? target = Resolve(entry, s, MonitorReader.ReadAll());
         if (target is null)
         {
             Log.Debug($"zone memory: {f.AppKey} remembered zone is not available now — skipped");
@@ -138,10 +138,10 @@ internal sealed unsafe class ZoneMemoryService
         _place(hwnd, target.Value);
     }
 
-    /// <summary>기억한 모니터·레이아웃·구역이 지금 있으면 그 구역 사각형. 없으면 null(앱이 정한 위치 그대로).</summary>
-    private static RectI? Resolve(ZoneMemoryEntry entry, Settings s)
+    /// <summary>기억한 모니터·레이아웃·구역이 지금 있으면 그 구역 사각형. 없으면 null(앱이 정한 위치 그대로 — MEM-01 보완 규칙). 순수 함수 — 단위 테스트 대상.</summary>
+    internal static RectI? Resolve(ZoneMemoryEntry entry, Settings s, IReadOnlyList<MonitorInfo> monitors)
     {
-        foreach (var m in MonitorReader.ReadAll())
+        foreach (var m in monitors)
         {
             if (!string.Equals(m.DeviceId, entry.Monitor, StringComparison.OrdinalIgnoreCase)) continue;
             foreach (var layout in s.LayoutsFor(m))

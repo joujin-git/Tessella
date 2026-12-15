@@ -148,21 +148,34 @@ internal sealed class DragController : IDisposable
             return;
         }
 
+        long started = Stopwatch.GetTimestamp();
         PInvoke.GetCursorPos(out System.Drawing.Point cursor);
         IReadOnlyList<MonitorInfo> monitors = MonitorReader.ReadAll();
         MonitorInfo? mon = MonitorAt(monitors, cursor.X, cursor.Y);
         double scale = mon?.Scale ?? 1.0;
 
+        // 마우스 훅은 끄는 동안에만 건다(docs/portable-design.md 3절). 오른쪽 버튼을 놓치는 틈을 줄이려고 다른 준비(적중 판정·붙을 후보 모으기)보다 먼저 건다.
+        // 보조 버튼은 구역 대상 창을 옮길 때만, 레이아웃이 있는 모니터 위에서만 삼킨다 — 크기 조절로 판명되면 아래에서 끈다.
+        bool zoneEligible = WindowRules.IsZoneTarget(facts, s.Excluded);
+        RectI[] areas = [.. monitors.Where(m => s.LayoutsFor(m).Count > 0).Select(m => m.Bounds)];
+        _hook.Install(zoneEligible, areas);
+
         var guess = HitTest(hwnd, cursor.X, cursor.Y);
         if (guess.Kind == DragKind.Unknown)
             guess = DragInference.FromGeometry(facts.Frame, cursor.X, cursor.Y, scale, facts.IsResizable);
+        bool swallow = zoneEligible && guess.Kind != DragKind.Resize;
+        if (swallow != zoneEligible) _hook.Install(swallow, areas);
+
+        long collectStarted = Stopwatch.GetTimestamp();
+        List<SnapWindow> candidates = CollectCandidates(hwnd, s);
+        double collectMs = Stopwatch.GetElapsedTime(collectStarted).TotalMilliseconds;
 
         var session = new Session
         {
             Hwnd = hwnd,
             Facts = facts,
             Settings = s,
-            ZoneEligible = WindowRules.IsZoneTarget(facts, s.Excluded),
+            ZoneEligible = zoneEligible,
             Guess = guess,
             Current = guess,
             StartFrame = facts.Frame,
@@ -171,20 +184,15 @@ internal sealed class DragController : IDisposable
             StartedMaximized = facts.Maximized,
             FullDrag = SystemSnap.IsDragFullWindows(),
             Monitors = monitors,
-            Candidates = CollectCandidates(hwnd, s),
+            Candidates = candidates,
             WorkAreas = [.. monitors.Select(m => m.WorkArea)],
-            StartedAt = Stopwatch.GetTimestamp(),
+            StartedAt = started,
             LastFrame = facts.Frame,
         };
         _session = session;
-
-        // 마우스 훅은 끄는 동안에만 건다(docs/portable-design.md 3절). 보조 버튼은 구역 대상 창을 옮길 때만, 레이아웃이 있는 모니터 위에서만 삼킨다.
-        bool swallow = session.ZoneEligible && guess.Kind != DragKind.Resize;
-        RectI[] areas = [.. monitors.Where(m => s.LayoutsFor(m).Count > 0).Select(m => m.Bounds)];
-        _hook.Install(swallow, areas);
         _host.StartTimer(TimerTick, TickMs);
 
-        Log.Info($"drag start {facts.Describe()} kind={guess.Kind} edges={guess.Edges} zones={(swallow ? "yes" : "no")} maximized={facts.Maximized} candidates={session.Candidates.Count}");
+        Log.Info($"drag start {facts.Describe()} kind={guess.Kind} edges={guess.Edges} zones={(swallow ? "yes" : "no")} maximized={facts.Maximized} candidates={candidates.Count} ({collectMs:F1} ms)");
     }
 
     private static (DragKind Kind, Edges Edges) HitTest(HWND hwnd, int x, int y)

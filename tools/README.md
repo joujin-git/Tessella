@@ -25,4 +25,12 @@ dotnet run --project tools/IconGen -c Release -- src/Tessella/Tessella.ico --pre
 - 작은 크기는 그러데이션의 가장 연한 가운데를 건너뛴다(24px 이하 30%, 32px 15% 지점부터). 그러지 않으면 밝은 작업 표시줄에서 조각 안쪽이 배경과 섞여 모양이 흐려진다
 - 한 픽셀을 8×8 점(256px 는 4×4)으로 나눠 평균해 가장자리를 부드럽게 한다
 
-트레이 아이콘도 같은 디자인을 쓴다. 트레이에 어떻게 그릴지(ICO 의 크기별 이미지를 쓸지, KoEnVue 처럼 실행 중 DPI 크기에 맞춰 그릴지)와 일시 정지·알림 표시는 P1 설계에서 정한다(`docs/features.md` CFG-05).
+트레이 아이콘도 같은 디자인을 쓴다. 트레이에서는 이 ICO 의 크기별 이미지 중 트레이 크기에 맞는 것을 고른다(`LoadIconMetric`). 일시 정지는 회색, 알림은 오른쪽 아래 호박색 점이다 — 실행 중에 만든다(`src/Tessella/Core/Tray/TrayIconImages.cs`, 2026-12-15 P1 결정 — `docs/plans/2026-12-15-p1-p4-implementation.md`).
+
+## TraceCheck — 흔적 검사 (Windows Sandbox)
+
+```powershell
+pwsh tools/TraceCheck/Invoke-TraceCheck.ps1 -Tessella <publish 한 Tessella.exe> -E2E <publish 한 Tessella.E2E.exe> -Out <결과 폴더>
+```
+
+포터블 규칙 검증(`docs/portable-design.md` 12절)을 한 번에 돌린다. 이 PC 의 Windows Sandbox 를 켜고 Tessella 를 실제로 써 본 뒤, **실행 전후 비교**와 **프로세스별 기록(ETW)** 두 가지로 Tessella 가 남긴 것을 찾는다. 자세한 것은 `tools/TraceCheck/README.md`.

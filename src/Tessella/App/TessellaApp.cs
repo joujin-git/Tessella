@@ -211,7 +211,7 @@ internal sealed unsafe class TessellaApp : IWinEventSink, IDragHost, IDisposable
 
     public void StartTimer(nuint id, uint milliseconds) => PInvoke.SetTimer(_main, id, milliseconds, null);
     public void StopTimer(nuint id) => PInvoke.KillTimer(_main, id);
-    public void NotifyUncontrollable() => _tray.SetNotice(Strings.TipAdminWindow);
+    public void NotifyUncontrollable() => _tray.SetNotice(() => Strings.TipAdminWindow);
     public void OnPlacedInZone(WindowFacts window, MonitorInfo monitor, string layoutName, int zone) => _memory.Remember(window, monitor, layoutName, zone);
     public void OnDroppedOutsideZone(WindowFacts window) => _memory.Forget(window);
 
@@ -256,5 +256,5 @@ internal static class AppVersion
 internal sealed class StartupNotices
 {
     public bool ReadOnly { get; init; }
-    public string? Notice { get; set; }
+    public Func<string>? Notice { get; set; }
 }

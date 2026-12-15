@@ -11,6 +11,9 @@ internal static unsafe class Input
 {
     public static int StepDelayMs { get; set; } = 8;
 
+    /// <summary>왼손잡이 설정(버튼 바꿈) 시험 — 주 버튼이 물리 오른쪽, 보조 버튼이 물리 왼쪽이 된다.</summary>
+    public static bool Swapped { get; set; }
+
     public static void MoveTo(int x, int y)
     {
         int vx = PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_XVIRTUALSCREEN);
@@ -34,10 +37,11 @@ internal static unsafe class Input
         PInvoke.SendInput(1, &input, sizeof(INPUT));
     }
 
-    public static void LeftDown() => Button(MOUSE_EVENT_FLAGS.MOUSEEVENTF_LEFTDOWN);
-    public static void LeftUp() => Button(MOUSE_EVENT_FLAGS.MOUSEEVENTF_LEFTUP);
-    public static void RightDown() => Button(MOUSE_EVENT_FLAGS.MOUSEEVENTF_RIGHTDOWN);
-    public static void RightUp() => Button(MOUSE_EVENT_FLAGS.MOUSEEVENTF_RIGHTUP);
+    // 이름은 「주 버튼(Left…)·보조 버튼(Right…)」 뜻이다. 버튼 바꿈이면 물리 버튼을 바꿔 보낸다.
+    public static void LeftDown() => Button(Swapped ? MOUSE_EVENT_FLAGS.MOUSEEVENTF_RIGHTDOWN : MOUSE_EVENT_FLAGS.MOUSEEVENTF_LEFTDOWN);
+    public static void LeftUp() => Button(Swapped ? MOUSE_EVENT_FLAGS.MOUSEEVENTF_RIGHTUP : MOUSE_EVENT_FLAGS.MOUSEEVENTF_LEFTUP);
+    public static void RightDown() => Button(Swapped ? MOUSE_EVENT_FLAGS.MOUSEEVENTF_LEFTDOWN : MOUSE_EVENT_FLAGS.MOUSEEVENTF_RIGHTDOWN);
+    public static void RightUp() => Button(Swapped ? MOUSE_EVENT_FLAGS.MOUSEEVENTF_LEFTUP : MOUSE_EVENT_FLAGS.MOUSEEVENTF_RIGHTUP);
 
     public static void RightClick()
     {

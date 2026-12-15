@@ -32,7 +32,7 @@ internal sealed class SystemOptionsController
     }
 
     /// <summary>트레이로 알릴 것.</summary>
-    public event Action<string>? NoticeRaised;
+    public event Action<Func<string>>? NoticeRaised;
 
     private MachineRecord? Here => _state.FindThisMachine();
 
@@ -64,7 +64,7 @@ internal sealed class SystemOptionsController
                     rec.SnapChanged = false;
                     rec.SnapPrevious = null;
                     Log.Info("CFG-07: windows snap was turned back on while Tessella was off — option turned off");
-                    NoticeRaised?.Invoke(Strings.SnapRestoredByUser);
+                    NoticeRaised?.Invoke(() => Strings.SnapRestoredByUser);
                 }
                 else
                 {
@@ -119,7 +119,7 @@ internal sealed class SystemOptionsController
         rec.SnapPersisted = false;
         _state.Save();
         Log.Info("CFG-07: user turned windows snap back on — option turned off for this PC");
-        NoticeRaised?.Invoke(Strings.SnapRestoredByUser);
+        NoticeRaised?.Invoke(() => Strings.SnapRestoredByUser);
     }
 
     // ---------------------------------------------------------------- CFG-07
@@ -189,6 +189,7 @@ internal sealed class SystemOptionsController
             string? err = AutostartTask.Delete(out _);
             if (err is not null)
             {
+                Log.Warn($"CFG-08: autostart task delete failed: {err}");
                 MessageBoxes.ShowAsync(Strings.AutostartFailed(err), MessageBoxes.Kind.Error);
                 return;
             }
@@ -200,6 +201,7 @@ internal sealed class SystemOptionsController
             string? err = AutostartTask.Register(_files.Directory, exe, rec.RunAsAdmin);
             if (err is not null)
             {
+                Log.Warn($"CFG-08: autostart task register failed: {err}");
                 MessageBoxes.ShowAsync(Strings.AutostartFailed(err), MessageBoxes.Kind.Error);
                 return;
             }
@@ -279,7 +281,7 @@ internal sealed class SystemOptionsController
             sb.AppendLine(Strings.CleanupSnapNone);
         }
         sb.Append(Strings.CleanupRecordsCleared);
-        Log.Info($"CFG-10: cleanup done ({sb.ToString().Replace(Environment.NewLine, " ")})");
+        Log.Info($"CFG-10: cleanup done (task: {(err is not null ? "delete failed: " + err : existed ? "deleted" : "none")}, records cleared)");
         return sb.ToString();
     }
 }

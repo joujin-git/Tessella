@@ -67,7 +67,7 @@ internal static class Program
                     Log.Close();
                     return 0;
                 case RelaunchResult.Declined:
-                    notices.Notice = Strings.TipUacDeclined;
+                    notices.Notice = () => Strings.TipUacDeclined;
                     break;
                 case RelaunchResult.WrongAccount:
                     MessageBoxes.ShowAsync(Strings.WrongAccount, MessageBoxes.Kind.Warning);
@@ -75,6 +75,7 @@ internal static class Program
             }
         }
 
+        if (!files.IsWritable) Log.Warn($"exe folder is not writable — read-only mode ({files.Directory})");
         if (!files.IsWritable) MessageBoxes.ShowAsync(Strings.ReadOnlyFolder(files.Directory), MessageBoxes.Kind.Warning);
 
         int code;

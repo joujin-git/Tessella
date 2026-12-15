@@ -200,3 +200,29 @@ public class ZoneAndConfigTests
         Assert.True(MonitorSelector.IsIdMatch(@"\\?\DISPLAY#DEL40A3", @"\\?\display#del40a3"));
     }
 }
+
+/// <summary>앱별 구역 기억 — 기억한 구역을 지금 화면에서 찾기(MEM-01).</summary>
+public class ZoneMemoryResolveTests
+{
+    private static readonly Tessella.Core.Displays.MonitorInfo Main =
+        new(1, new RectI(0, 0, 1920, 1080), new RectI(0, 0, 1920, 1040), 96, true, @"\\.\DISPLAY1", @"\\?\DISPLAY#AAA0001#1", "A");
+
+    private static Tessella.App.State.ZoneMemoryEntry Entry(string monitor, string layout, int zone) => new() { Monitor = monitor, Layout = layout, Zone = zone };
+
+    [Fact]
+    public void Finds_zone_by_monitor_id_and_layout_name()
+    {
+        var r = Tessella.App.Memory.ZoneMemoryService.Resolve(Entry(@"\\?\display#aaa0001#1", "2 COLUMNS", 1), Settings.Defaults, [Main]);
+        Assert.Equal(new RectI(960, 0, 1920, 1040), r);
+    }
+
+    [Theory]
+    [InlineData(@"\\?\DISPLAY#BBB0002#1", "2 columns", 0)] // 그 모니터가 없음(다른 PC 로 가져감)
+    [InlineData(@"\\?\DISPLAY#AAA0001#1", "renamed", 0)]   // 레이아웃 이름이 바뀜
+    [InlineData(@"\\?\DISPLAY#AAA0001#1", "2 rows", 0)]    // 이 모니터(가로)의 목록에 없는 레이아웃
+    [InlineData(@"\\?\DISPLAY#AAA0001#1", "2 columns", 5)] // 구역 번호가 없음
+    public void Missing_target_is_skipped(string monitor, string layout, int zone)
+    {
+        Assert.Null(Tessella.App.Memory.ZoneMemoryService.Resolve(Entry(monitor, layout, zone), Settings.Defaults, [Main]));
+    }
+}

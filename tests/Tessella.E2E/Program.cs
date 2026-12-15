@@ -62,6 +62,14 @@ internal static unsafe class Program
         }
 
         bool arrangingAtStart = Experiments.GetArranging();
+        bool swap = args.Contains("--swap");
+        if (swap)
+        {
+            // 왼손잡이 설정 시험(ZONE-01 보완 규칙). 저장하지 않는 변경이고 끝나면 되돌린다 — Sandbox 에서만 쓴다.
+            PInvoke.SwapMouseButton(true);
+            Input.Swapped = true;
+            Console.WriteLine("mouse buttons swapped");
+        }
         _monitors = ReadMonitors();
         foreach (var m in _monitors) Console.WriteLine($"monitor bounds={m.Bounds} work={m.Work} dpi={m.Dpi}{(m.Primary ? " primary" : "")}");
         if (!experiments) PrepareWork(exe!);
@@ -106,6 +114,7 @@ internal static unsafe class Program
         finally
         {
             if (!experiments) StopTessella();
+            if (swap) PInvoke.SwapMouseButton(false);
             // 테스트가 중간에 멈춰도 Windows 스냅 설정은 시작할 때 값으로 돌려 둔다.
             if (Experiments.GetArranging() != arrangingAtStart) Experiments.SetArranging(arrangingAtStart, persist: false);
             foreach (var b in backdrops) _ui.Destroy(b);
