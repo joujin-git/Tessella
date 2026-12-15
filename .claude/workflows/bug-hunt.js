@@ -40,7 +40,7 @@ const FINDERS = [
   { key: 'shared-state', prompt: `Tessella (${TARGET}) 에서 lock/volatile 누락한 공유 상태 접근을 찾아라. 훅 콜백·처리 스레드·UI 스레드가 같은 필드를 읽고/쓰는데 동기화가 없는 곳.` },
   { key: 'reentrancy', prompt: `Tessella (${TARGET}) 에서 WndProc/콜백 재진입, 타이머 재진입, 이벤트 핸들러 중첩 실행으로 깨지는 곳과, LL 훅 콜백 안에서 오래 걸리는 처리(즉시 반환 원칙 위반 — Windows 가 훅을 건너뛰거나 해제함)를 찾아라.` },
   { key: 'lifetime', prompt: `Tessella (${TARGET}) 에서 핸들/GDI·Direct2D 객체/창/훅 핸들의 수명 관리 결함 — 이중 해제, use-after-free, 누수, dispose 순서 경합, 이미 닫힌 대상 창(HWND 재사용)을 다루는 곳을 찾아라.` },
-  { key: 'config-race', prompt: `Tessella (${TARGET}) 에서 설정 핫 리로드와 사용 사이의 경합, 스냅샷 미사용으로 처리 도중 변경이 노출되는 곳, Tessella_state.json(앱별 구역 기억·Windows 스냅 설정 이전 값) 쓰기·원복 경합(강제 종료 시점에 따라 이전 값이 빠지는 경로)을 찾아라.` },
+  { key: 'config-race', prompt: `Tessella (${TARGET}) 에서 설정 핫 리로드와 사용 사이의 경합, 스냅샷 미사용으로 처리 도중 변경이 노출되는 곳, Tessella_state.json(앱별 구역 기억·시스템 옵션을 켠 PC·사용자 기록·Windows 스냅 설정 이전 값) 쓰기·원복 경합(강제 종료 시점에 따라 이전 값이 빠지는 경로, 다른 PC 에서 적은 값으로 이 PC 를 되돌리는 경로)을 찾아라.` },
 ]
 
 const LENSES = ['correctness', 'reproducibility', 'concurrency-theory']

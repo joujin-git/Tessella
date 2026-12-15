@@ -75,7 +75,7 @@ const DIMENSIONS = [
     agentType: 'reviewer',
     prompt: `Tessella 의 포터블 절대 규칙 1~6 과 구현 원칙(CLAUDE.md 가 정본)을 전수 점검하라. 위반을 finding 으로 보고(없으면 빈 배열).
 범위: ${SCOPE}. 너의 §0 대로 CLAUDE.md 를 새로 Read 하고 §1 점검표의 grep 을 전수 실행한 뒤, 매치마다 맥락을 읽어 위반 여부를 판정하라(매치 = 위반 아님 — 사용자가 켠 옵션의 예외 등은 규칙 4 가 허용). 각 위반에 grep 명령과 매치 위치를 file:line 으로.
-추가 — 릴리즈 리스크 2건을 명시 점검: (1) 버전 일관성 — csproj 버전·최신 git 태그·CHANGELOG(있으면) 최상단이 일치하는지, (2) 원복 — Windows 스냅 끄기(CFG-07)처럼 시스템 설정을 바꾸는 호출 앞에 Tessella_state.json 이전 값 기록이 있고 정상 종료·강제 종료 뒤 재실행 시 원복 경로가 있는지(규칙 4), 다른 프로세스 창 상태를 바꾸는 호출(SetWindowPos 의 topmost, SetLayeredWindowAttributes, SetParent, ShowWindow 숨기기 등)이 새로 생겼다면 그 앞에 Tessella_journal.json 기록이 있는지(규칙 6).`,
+추가 — 릴리즈 리스크 2건을 명시 점검: (1) 버전 일관성 — csproj 버전·최신 git 태그·CHANGELOG(있으면) 최상단이 일치하는지, (2) 원복 — Windows 스냅 끄기(CFG-07)처럼 시스템 설정을 바꾸는 호출 앞에 Tessella_state.json 이전 값 기록(PC·사용자별)이 있고 정상 종료·강제 종료 뒤 재실행 시 원복 경로가 있는지, 시스템 옵션(CFG-07·08·11)이 켠 PC·사용자에서만 적용되는지(규칙 4), 다른 프로세스 창 상태를 바꾸는 호출(SetWindowPos 의 topmost, SetLayeredWindowAttributes, SetParent, ShowWindow 숨기기 등)이 새로 생겼다면 그 앞에 Tessella_journal.json 기록이 있는지(규칙 6).`,
   },
   {
     key: 'concurrency',
