@@ -85,6 +85,14 @@ internal static unsafe class Program
             }
             Thread.Sleep(300);
             if (!experiments) StartTessella();
+            if (Arg(args, "--showcase") is { } showDir)
+            {
+                // 화면 모양 확인 — 시나리오 대신 미리보기·구역 표시를 캡처한다.
+                var sc = new Ctx(_ui, _monitors, _work);
+                Showcase.Run(sc, showDir);
+                sc.Cleanup();
+                scenarios = [];
+            }
 
             foreach (var s in scenarios)
             {

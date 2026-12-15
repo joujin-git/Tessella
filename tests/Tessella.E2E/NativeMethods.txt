@@ -47,3 +47,14 @@ GetAsyncKeyState
 IsWindowArranged
 IsIconic
 SwapMouseButton
+GetDC
+ReleaseDC
+CreateCompatibleDC
+CreateCompatibleBitmap
+SelectObject
+DeleteObject
+DeleteDC
+BitBlt
+GetDIBits
+BITMAPINFO
+ROP_CODE
