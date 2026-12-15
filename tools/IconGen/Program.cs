@@ -19,8 +19,8 @@ internal readonly record struct Vec(double X, double Y);
 /// <summary>64 단위 설계 좌표로 적은 디자인. 바깥 정사각형은 (4,4)–(60,60), 칸 하나는 28.</summary>
 internal static class Design
 {
-    // 틈 2.3·돌기 1.12배는 2026-12-15 사용자 요청(「돌기 조금 더 크게, 사이 공간 조금 더 넓게」)으로 1.8·1.0 에서 키운 값.
-    public const double Outer0 = 4, OuterSize = 56, CornerRadius = 9, SeamUnits = 2.3, KnobBase = 1.12;
+    // 틈·돌기는 2026-12-15 사용자 요청으로 두 번 키웠다: 1.8·1.0 → 2.3·1.12 → 2.8·1.22(지금). Versions 참고.
+    public const double Outer0 = 4, OuterSize = 56, CornerRadius = 9, SeamUnits = 2.8, KnobBase = 1.22;
     public const double GradCenter = 32, GradRadius = 39;
 
     // 조각 순서: 왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래.
@@ -148,7 +148,7 @@ internal readonly record struct Layout(int Size, double Left, double Width, doub
         return new Layout(n, left, w, seam, knobScale ?? DefaultKnobScale(n), gradStart ?? DefaultGradStart(n));
     }
 
-    private static double DefaultKnobScale(int n) => n switch { <= 16 => 1.4, <= 20 => 1.3, <= 24 => 1.2, _ => Design.KnobBase };
+    private static double DefaultKnobScale(int n) => n switch { <= 16 => 1.45, <= 20 => 1.36, <= 24 => 1.28, _ => Design.KnobBase };
 
     // 그러데이션 시작점(0 = 가운데의 가장 연한 색부터, 0.3 = 30% 지점 색부터).
     private static double DefaultGradStart(int n) => n switch { <= 24 => 0.3, <= 32 => 0.15, _ => 0.0 };
@@ -457,30 +457,36 @@ internal static class Program
         Console.WriteLine($"작은 크기 비교 → {path}");
     }
 
-    // 같은 날 「돌기 조금 더 크게, 사이 공간 조금 더 넓게」 요청 전후 비교. 왼쪽 = 이전(틈 1.8, 돌기 1배), 오른쪽 = 지금.
+    // 돌기·틈 크기 변천(2026-12-15). 열 = 처음 / 1차 키움 / 지금. 돌기 배율은 16·20·24px·그 밖 순서.
+    private static readonly (double Seam, double[] Knob)[] Versions =
+    [
+        (1.8, [1.35, 1.25, 1.15, 1.0]),
+        (2.3, [1.4, 1.3, 1.2, 1.12]),
+        (Design.SeamUnits, [1.45, 1.36, 1.28, Design.KnobBase]),
+    ];
+
     // 행: 256px 밝음·어두움 / 32px 8배 밝음·어두움 / 16px 12배 밝음·어두움.
     private static void WriteCompareBefore(string path)
     {
         const int pad = 16, box = 256;
-        static double OldKnob(int n) => n switch { <= 16 => 1.35, <= 20 => 1.25, <= 24 => 1.15, _ => 1.0 };
+        static double Knob(double[] k, int n) => n switch { <= 16 => k[0], <= 20 => k[1], <= 24 => k[2], _ => k[3] };
         (int Size, int Zoom)[] rows = [(256, 1), (32, 8), (16, 12)];
-        int w = 2 * (box + 2 * pad), rowH = box + 2 * pad;
+        int w = Versions.Length * (box + 2 * pad), rowH = box + 2 * pad;
         var sheet = new Sheet(w, rows.Length * 2 * rowH);
         int y = 0;
         foreach (var (n, zoom) in rows)
         {
-            var before = Renderer.Render(Layout.Hinted(n, knobScale: OldKnob(n), seamUnits: 1.8), n >= 128 ? 4 : 8);
-            var after = Renderer.Render(Layout.Hinted(n), n >= 128 ? 4 : 8);
+            var imgs = Versions.Select(v => Renderer.Render(Layout.Hinted(n, knobScale: Knob(v.Knob, n), seamUnits: v.Seam), n >= 128 ? 4 : 8)).ToArray();
             int off = (box - n * zoom) / 2;
             foreach (uint bg in new uint[] { 0xF3F3F3, 0x202020 })
             {
                 sheet.Fill(0, y, w, rowH, bg);
-                sheet.Blit(before, n, pad + off, y + pad + off, zoom);
-                sheet.Blit(after, n, box + 3 * pad + off, y + pad + off, zoom);
+                for (int i = 0; i < imgs.Length; i++)
+                    sheet.Blit(imgs[i], n, i * (box + 2 * pad) + pad + off, y + pad + off, zoom);
                 y += rowH;
             }
         }
         File.WriteAllBytes(path, sheet.ToPng());
-        Console.WriteLine($"전후 비교 → {path}");
+        Console.WriteLine($"변천 비교 → {path}");
     }
 }
