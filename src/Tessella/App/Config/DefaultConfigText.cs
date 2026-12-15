@@ -53,12 +53,30 @@ internal static class DefaultConfigText
     { "name": "2x2", "columns": [1, 1], "rows": [1, 1] },
     { "name": "main + 2", "zones": [[0, 0, 0.6, 1], [0.6, 0, 1, 0.5], [0.6, 0.5, 1, 1]] },
     { "name": "2 rows", "rows": [1, 1] },
-    { "name": "3 rows", "rows": [1, 1, 1] }
+    { "name": "3 rows", "rows": [1, 1, 1] },
+
+    // 울트라와이드(3440×1440)용
+    // 가운데를 넓게: 왼쪽 1/4 | 가운데 1/2 | 오른쪽 1/4
+    { "name": "center big", "columns": [1, 2, 1] },
+    // 가운데를 넓게 + 양옆을 위아래로 둘씩(5칸)
+    { "name": "center + 4", "zones": [[0, 0, 0.25, 0.5], [0, 0.5, 0.25, 1], [0.25, 0, 0.75, 1], [0.75, 0, 1, 0.5], [0.75, 0.5, 1, 1]] },
+
+    // 노트북 화면(2560×1600, 배율 150%)용 — 3등분은 칸이 좁아 2:1 로 나눔
+    // 왼쪽 2/3 | 오른쪽 1/3
+    { "name": "wide left", "columns": [2, 1] },
+    // 왼쪽 1/3 | 오른쪽 2/3
+    { "name": "wide right", "columns": [1, 2] }
   ],
 
   // 모니터별 레이아웃 목록. "monitor" 는 모니터 식별자(로그 파일 첫머리에 적힘), "primary"(주 모니터),
   // "landscape"(가로), "portrait"(세로), "default" 중 하나. 「식별자 → 주 모니터 → 가로·세로 → default」 순서로 찾습니다.
+  // 식별자는 8글자 이상이면 일부만 써도 됩니다(예: 모델 부분 "DISPLAY#IPS3400" — 다른 단자에 꽂아도 맞음).
+  // 앞의 두 줄은 특정 모니터용 예시입니다. 그 모니터가 없으면 건너뛰고 아래 "landscape"·"portrait" 를 씁니다.
   "monitors": [
+    // 울트라와이드 모니터(IPS3400)
+    { "monitor": "DISPLAY#IPS3400", "layouts": ["center big", "3 columns", "center + 4", "2 columns", "main + 2"] },
+    // 노트북 화면(AUO75AC)
+    { "monitor": "DISPLAY#AUO75AC", "layouts": ["2 columns", "wide left", "wide right", "2x2"] },
     { "monitor": "landscape", "layouts": ["2 columns", "3 columns", "2x2", "main + 2"] },
     { "monitor": "portrait", "layouts": ["2 rows", "3 rows"] }
   ],
@@ -116,12 +134,30 @@ internal static class DefaultConfigText
     { "name": "2x2", "columns": [1, 1], "rows": [1, 1] },
     { "name": "main + 2", "zones": [[0, 0, 0.6, 1], [0.6, 0, 1, 0.5], [0.6, 0.5, 1, 1]] },
     { "name": "2 rows", "rows": [1, 1] },
-    { "name": "3 rows", "rows": [1, 1, 1] }
+    { "name": "3 rows", "rows": [1, 1, 1] },
+
+    // For ultrawide monitors (3440x1440)
+    // Wide center: left 1/4 | center 1/2 | right 1/4
+    { "name": "center big", "columns": [1, 2, 1] },
+    // Wide center + two stacked zones on each side (5 zones)
+    { "name": "center + 4", "zones": [[0, 0, 0.25, 0.5], [0, 0.5, 0.25, 1], [0.25, 0, 0.75, 1], [0.75, 0, 1, 0.5], [0.75, 0.5, 1, 1]] },
+
+    // For laptop screens (2560x1600 at 150%) — thirds are too narrow, so split 2:1
+    // Left 2/3 | right 1/3
+    { "name": "wide left", "columns": [2, 1] },
+    // Left 1/3 | right 2/3
+    { "name": "wide right", "columns": [1, 2] }
   ],
 
   // Layouts per monitor. "monitor" is a monitor ID (listed at the top of the log file), "primary", "landscape",
   // "portrait" or "default". Tessella looks for: ID -> primary -> landscape/portrait -> default.
+  // An ID of 8 or more characters may be just part of the full ID (e.g. the model part "DISPLAY#IPS3400" — matches on any port).
+  // The first two lines are examples for specific monitors. Without those monitors they are skipped and "landscape"/"portrait" apply.
   "monitors": [
+    // Ultrawide monitor (IPS3400)
+    { "monitor": "DISPLAY#IPS3400", "layouts": ["center big", "3 columns", "center + 4", "2 columns", "main + 2"] },
+    // Laptop screen (AUO75AC)
+    { "monitor": "DISPLAY#AUO75AC", "layouts": ["2 columns", "wide left", "wide right", "2x2"] },
     { "monitor": "landscape", "layouts": ["2 columns", "3 columns", "2x2", "main + 2"] },
     { "monitor": "portrait", "layouts": ["2 rows", "3 rows"] }
   ],

@@ -50,10 +50,21 @@ internal sealed class AppConfig
         new() { Name = "main + 2", Zones = [[0, 0, 0.6, 1], [0.6, 0, 1, 0.5], [0.6, 0.5, 1, 1]] },
         new() { Name = "2 rows", Rows = [1, 1] },
         new() { Name = "3 rows", Rows = [1, 1, 1] },
+        // 울트라와이드·노트북 화면용 (ZONE-06, 2026-12-15 사용자 요청 — 실사용 설정을 기본값으로)
+        new() { Name = "center big", Columns = [1, 2, 1] },
+        new() { Name = "center + 4", Zones = [[0, 0, 0.25, 0.5], [0, 0.5, 0.25, 1], [0.25, 0, 0.75, 1], [0.75, 0, 1, 0.5], [0.75, 0.5, 1, 1]] },
+        new() { Name = "wide left", Columns = [2, 1] },
+        new() { Name = "wide right", Columns = [1, 2] },
     ];
 
+    /// <summary>
+    /// 모니터별 기본 목록. 앞의 두 줄은 개발자 PC 의 울트라와이드(IPS3400)·노트북 화면(AUO75AC)용이다(2026-12-15 사용자 결정 —
+    /// 기본값 복원 뒤에도 같게). 다른 PC 에서는 맞는 모니터가 없어 건너뛰고 가로·세로 줄을 쓴다(MON-01, ZONE-06).
+    /// </summary>
     public static List<MonitorLayoutsConfig> DefaultMonitors() =>
     [
+        new() { Monitor = "DISPLAY#IPS3400", Layouts = ["center big", "3 columns", "center + 4", "2 columns", "main + 2"] },
+        new() { Monitor = "DISPLAY#AUO75AC", Layouts = ["2 columns", "wide left", "wide right", "2x2"] },
         new() { Monitor = "landscape", Layouts = ["2 columns", "3 columns", "2x2", "main + 2"] },
         new() { Monitor = "portrait", Layouts = ["2 rows", "3 rows"] },
     ];

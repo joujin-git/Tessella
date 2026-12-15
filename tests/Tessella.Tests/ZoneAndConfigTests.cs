@@ -126,6 +126,19 @@ public class ZoneAndConfigTests
         Assert.Equal(2, s.Excluded.Count);
     }
 
+    [Theory] // ZONE-06·MON-01: 기본값의 모니터 전용 줄은 그 모니터에만, 나머지는 가로·세로 줄로
+    [InlineData(@"\\?\DISPLAY#IPS3400#5&58d731d&0&UID4354#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}", true, false, "center big,3 columns,center + 4,2 columns,main + 2")]
+    [InlineData(@"\\?\DISPLAY#IPS3400#5&1111111&0&UID9999#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}", false, false, "center big,3 columns,center + 4,2 columns,main + 2")]
+    [InlineData(@"\\?\DISPLAY#AUO75AC#5&3598922c&0&UID512#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}", false, false, "2 columns,wide left,wide right,2x2")]
+    [InlineData(@"\\?\DISPLAY#AUO75AC#5&3598922c&0&UID512#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}", true, false, "2 columns,wide left,wide right,2x2")]
+    [InlineData(@"\\?\DISPLAY#DEL4321#5&2222222&0&UID1#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}", true, false, "2 columns,3 columns,2x2,main + 2")]
+    [InlineData(@"\\?\DISPLAY#DEL4321#5&2222222&0&UID1#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}", false, true, "2 rows,3 rows")]
+    public void Default_monitor_rules_pick_the_right_list(string deviceId, bool primary, bool portrait, string expected)
+    {
+        var rule = MonitorSelector.Select(Settings.Defaults.MonitorRules, deviceId, primary, portrait);
+        Assert.Equal(expected, string.Join(",", rule!.Layouts.Select(l => l.Name)));
+    }
+
     [Fact]
     public void Default_file_matches_default_settings_in_both_languages()
     {

@@ -342,23 +342,23 @@ internal static class Scenarios
         }),
         new("CFG-01 excluded app is ignored (hot reload)", c =>
         {
-            Program.WriteConfig("""{ "logLevel": "debug", "updateCheckEnabled": false, "excludedApps": ["tessella.e2e.exe"] }""");
+            Program.WriteConfig(Program.Config(""", "excludedApps": ["tessella.e2e.exe"]"""));
             Thread.Sleep(2500);
             var a = c.Window(Rect.Xywh(c.Wa.Left + 40, c.Wa.Top + 200, 600, 400));
             c.DragBy(a, -33, 0);
             var r = Ctx.Expect(c.F(a), Rect.Xywh(c.Wa.Left + 7, c.Wa.Top + 200, 600, 400));
-            Program.WriteConfig("""{ "logLevel": "debug", "updateCheckEnabled": false }""");
+            Program.WriteConfig(Program.Config());
             Thread.Sleep(2500);
             return r;
         }),
         new("CFG-05 settings reload: snapDistance 30", c =>
         {
-            Program.WriteConfig("""{ "logLevel": "debug", "updateCheckEnabled": false, "snapDistance": 30 }""");
+            Program.WriteConfig(Program.Config(""", "snapDistance": 30"""));
             Thread.Sleep(2500);
             var a = c.Window(Rect.Xywh(c.Wa.Left + 60, c.Wa.Top + 200, 600, 400));
             c.DragBy(a, -35, 0); // 25px 남음 — 30 안
             var r = Ctx.Expect(c.F(a), Rect.Xywh(c.Wa.Left, c.Wa.Top + 200, 600, 400));
-            Program.WriteConfig("""{ "logLevel": "debug", "updateCheckEnabled": false }""");
+            Program.WriteConfig(Program.Config());
             Thread.Sleep(2500);
             return r;
         }),
@@ -372,7 +372,7 @@ internal static class Scenarios
             c.DragBy(a, -33, 0);
             var r = Ctx.All((after > before, $"error reported={after - before}"),
                 Ctx.Expect(c.F(a), Rect.Xywh(c.Wa.Left, c.Wa.Top + 200, 600, 400), "still snaps "));
-            Program.WriteConfig("""{ "logLevel": "debug", "updateCheckEnabled": false }""");
+            Program.WriteConfig(Program.Config());
             Thread.Sleep(2500);
             return r;
         }),
@@ -459,7 +459,7 @@ internal static class Scenarios
             int after = c.LogCount("message box shown (Warning)");
             bool errorLogged = Program.ReadLog().Contains("settings file has errors; keeping defaults");
             Program.StopQuiet();
-            Program.WriteConfig("""{ "logLevel": "debug", "updateCheckEnabled": false }""");
+            Program.WriteConfig(Program.Config());
             Program.StartTessella();
             return (after > before && errorLogged, $"messageBox={after - before} errorLogged={errorLogged}");
         }),        new("MAG-01 maximized window dragged down is handled on drop", c =>

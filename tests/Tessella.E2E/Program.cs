@@ -201,8 +201,16 @@ internal static unsafe class Program
             File.Copy(f, Path.Combine(_work, name), overwrite: true);
         }
         _log = Path.Combine(_work, "Tessella_log.txt");
-        WriteConfig("""{ "logLevel": "debug", "updateCheckEnabled": false }""");
+        WriteConfig(Config());
     }
+
+    /// <summary>
+    /// 테스트 설정. 모니터별 레이아웃 목록을 고정한다 — 기본값에는 개발자 PC 모니터 전용 줄(IPS3400 등)이 있어서
+    /// 기본값을 그대로 쓰면 「오른쪽 버튼 1번 → 2 columns」 같은 시나리오가 그 PC 에서만 달라진다(ZONE-01, MON-01).
+    /// </summary>
+    public static string Config(string extra = "") =>
+        """{ "logLevel": "debug", "updateCheckEnabled": false, "monitors": [ { "monitor": "landscape", "layouts": ["2 columns", "3 columns", "2x2", "main + 2"] }, { "monitor": "portrait", "layouts": ["2 rows", "3 rows"] } ]"""
+        + extra + " }";
 
     public static void WriteConfig(string json) =>
         File.WriteAllText(Path.Combine(_work, "Tessella_config.json"), json, new UTF8Encoding(false));
