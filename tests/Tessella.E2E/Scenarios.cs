@@ -492,6 +492,26 @@ internal static class Scenarios
         }),
     ];
 
+    /// <summary>관리자 권한 창(UIPI) — E2E 를 관리자 권한으로 돌려야 관리자 창을 끌 수 있다(SendInput 은 더 높은 권한 창에 막힌다).</summary>
+    public static List<Scenario> Admin() =>
+    [
+        new("UIPI admin window vs Tessella privilege (CFG-11)", c =>
+        {
+            string log = Program.ReadLog();
+            int i = log.LastIndexOf("] Tessella ", StringComparison.Ordinal);
+            bool tessellaElevated = i >= 0 && log.IndexOf("elevated=True", i, StringComparison.Ordinal) is int j && j >= 0 && j < log.IndexOf('\n', i);
+            var a = c.Window(Rect.Xywh(c.Wa.Left + 40, c.Wa.Top + 200, 600, 400));
+            int before = c.LogCount("not a target (NotControllable)");
+            c.DragBy(a, -33, 0);
+            var f = c.F(a);
+            int after = c.LogCount("not a target (NotControllable)");
+            if (tessellaElevated)
+                return Ctx.Expect(f, Rect.Xywh(c.Wa.Left, c.Wa.Top + 200, 600, 400), "elevated Tessella snaps admin window ");
+            bool skipped = f.Left == c.Wa.Left + 7 && after > before;
+            return (skipped, $"normal Tessella skips admin window: frame={f} skippedLogged={after - before}");
+        }),
+    ];
+
     private static bool SnapOn() => Experiments.GetArranging() && GetDockMoving();
 
     private static unsafe bool GetDockMoving()

@@ -35,13 +35,22 @@ internal static unsafe class Program
         string? only = Arg(args, "--only");
         _work = Arg(args, "--work") ?? Path.Combine(Path.GetTempPath(), "TessellaE2E");
         bool experiments = args.Contains("--experiments");
-        var scenarios = experiments ? Experiments.All() : Scenarios.All();
+        string? attach = Arg(args, "--attach");
+        var scenarios = experiments ? Experiments.All() : args.Contains("--admin") ? Scenarios.Admin() : Scenarios.All();
+        if (attach is not null)
+        {
+            // 이미 떠 있는 Tessella(그 작업 폴더)에 붙는다 — 권한이 다른 프로세스끼리 시험할 때.
+            _work = Path.GetFullPath(attach);
+            _log = Path.Combine(_work, "Tessella_log.txt");
+            _tessella = Process.GetProcessesByName("Tessella").FirstOrDefault(p => { try { return p.MainModule?.FileName?.StartsWith(_work, StringComparison.OrdinalIgnoreCase) == true; } catch { return false; } });
+            experiments = true; // 시작·종료·로그 점검은 하지 않는다
+        }
         if (args.Contains("--list"))
         {
             foreach (var s in scenarios) Console.WriteLine(s.Name);
             return 0;
         }
-        if (!experiments && (exe is null || !File.Exists(exe)))
+        if (!experiments && attach is null && (exe is null || !File.Exists(exe)))
         {
             Console.WriteLine("usage: Tessella.E2E --tessella <path to Tessella.exe> [--work <folder>] [--only a,b] [--list]");
             return 2;

@@ -30,6 +30,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         var options = CommandLine.Parse(args);
+        if (options.NoDialogs && options.InstanceSuffix.Length > 0) MessageBoxes.Suppressed = true;
 
         // CFG-11: 관리자 권한으로 다시 실행된 프로세스 — 다른 계정이면 바로 끝낸다(다른 계정 승격 미지원, 12-15 결정).
         if (options.ExpectUserSid is not null && !string.Equals(options.ExpectUserSid, MachineIdentity.CurrentUserSid(), StringComparison.OrdinalIgnoreCase))
@@ -136,6 +137,9 @@ internal sealed record CommandLine
     /// <summary>테스트 도구용 — 단일 실행 잠금 이름에 붙인다(사용자가 쓰는 Tessella 와 겹치지 않게).</summary>
     public string InstanceSuffix { get; init; } = "";
 
+    /// <summary>테스트 도구 전용 — 메시지 상자를 띄우지 않는다(테스트 실행 --instance-tag 와 함께일 때만 받는다).</summary>
+    public bool NoDialogs { get; init; }
+
     /// <summary>다시 실행할 때 그대로 넘길 옵션.</summary>
     public string PassThrough { get; init; } = "";
 
@@ -158,6 +162,10 @@ internal sealed record CommandLine
                 case "--expect-user" when next is not null:
                     c = c with { ExpectUserSid = next };
                     i++;
+                    break;
+                case "--no-dialogs":
+                    // 테스트 도구 전용 — 관리자 권한으로 다시 실행된 프로세스는 환경 변수를 물려받지 않아 명령줄로 넘긴다.
+                    c = c with { NoDialogs = true, PassThrough = c.PassThrough + " --no-dialogs" };
                     break;
                 case "--instance-tag" when next is not null && next.All(char.IsLetterOrDigit):
                     c = c with { InstanceSuffix = "." + next, PassThrough = c.PassThrough + $" --instance-tag {next}" };

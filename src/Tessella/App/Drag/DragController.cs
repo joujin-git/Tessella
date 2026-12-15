@@ -129,20 +129,22 @@ internal sealed class DragController : IDisposable
         if (_session is not null) EndSession("new drag started", apply: false);
         if (_host.Paused) return;
 
-        // 키보드 이동(Alt+Space)에는 관여하지 않는다 — 끌기가 시작될 때 주 버튼이 눌려 있는지로 구분한다(MAG-01 「마우스로 끌 때만」).
-        if (!Buttons.IsPrimaryDown())
-        {
-            Log.Debug($"drag start {Win32Window.FormatHandle(hwnd)}: primary button is up (keyboard move/size) — ignored");
-            return;
-        }
-
         Settings s = _host.Settings;
         WindowFacts facts = WindowFactsReader.Read(hwnd);
         TargetVerdict verdict = WindowRules.CheckMoveTarget(facts, s.Excluded);
         if (verdict != TargetVerdict.Target)
         {
+            // 관리자 권한 창을 먼저 본다 — 그 창이 앞에 있으면 Windows 가 일반 권한 프로그램에 마우스 버튼 상태를 숨겨서(UIPI)
+            // 아래 버튼 확인이 늘 「키보드 이동」으로 나온다(2026-12-15 실험). 건너뛴 사실은 트레이로 알린다(docs/portable-design.md 4절).
             Log.Debug($"drag start {facts.Describe()}: not a target ({verdict})");
             if (verdict == TargetVerdict.NotControllable) _host.NotifyUncontrollable();
+            return;
+        }
+
+        // 키보드 이동(Alt+Space)에는 관여하지 않는다 — 끌기가 시작될 때 주 버튼이 눌려 있는지로 구분한다(MAG-01 「마우스로 끌 때만」).
+        if (!Buttons.IsPrimaryDown())
+        {
+            Log.Debug($"drag start {Win32Window.FormatHandle(hwnd)}: primary button is up (keyboard move/size) — ignored");
             return;
         }
 
