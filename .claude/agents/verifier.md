@@ -19,7 +19,7 @@ model: sonnet
 
 ### 0. 프로젝트 구성
 - 솔루션 `Tessella.slnx` = 앱 `src/Tessella/Tessella.csproj` + 테스트 `tests/Tessella.Tests/Tessella.Tests.csproj`
-- `spikes/` 는 결정용 실험이라 솔루션 밖 — 이번 변경이 `spikes/` 를 건드렸을 때만 그 csproj 를 따로 빌드
+- `spikes/`(결정용 실험)·`tools/`(개발 도구 — 아이콘 생성 `tools/IconGen` 등)는 솔루션 밖 — 이번 변경이 그 폴더를 건드렸을 때만 그 csproj 를 따로 빌드
 - 구성이 바뀌었으면(`git ls-files '*.slnx' '*.csproj'`) 위 경로 대신 실제 경로를 쓰고 보고에 적는다
 
 ### 1. Debug 빌드 (필수)

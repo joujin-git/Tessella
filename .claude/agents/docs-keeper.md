@@ -20,6 +20,7 @@ model: inherit
 | `src/Tessella/App/` (Tessella 기능) | docs/features.md 의 해당 기능 ID 항목 (동작·설정 키·단축키), docs/roadmap.md 단계 완료 기준 |
 | `src/Tessella/Core/` (Windows 기반 — 훅·저널·DPI·창 열거) | docs/portable-design.md 해당 절, 기능 동작이 바뀌면 docs/features.md |
 | `spikes/` (결정용 실험) | spikes/README.md 결과, 결정이 바뀌면 docs/portable-design.md §11 |
+| `tools/` (개발 도구) | tools/README.md 사용법·결과, 만든 결과물이 바뀌면 해당 기능 항목(예: 아이콘 → features.md CFG-05) |
 | 그 밖의 `*.cs` (`Program.cs` 등) | docs/features.md, docs/roadmap.md |
 | 단계 완료 기준 충족·범위 변경 | docs/roadmap.md |
 | 파일 배치·흔적 정책·훅 구조·저널·DPI·권한 | docs/portable-design.md 해당 절 |

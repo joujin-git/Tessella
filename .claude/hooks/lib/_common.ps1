@@ -323,7 +323,7 @@ function Invoke-Push {
 # 구 post-edit-doc-sync.ps1(매 Edit/Write PostToolUse, 콜드스타트 ~245ms/편집)의 매핑을 여기로
 # 단일화(KoEnVue 하네스 규칙 P4 — Tessella 의 P4 개발 단계와 다름) — stop-record 가 턴 끝에 dirty 파일을 한 번에 통과시켜 리마인더를 만든다.
 # 더 구체적인 패턴(app.manifest·csproj)이 일반형(*.cs)보다 앞서야 한다 — 첫 매치 우선.
-# 폴더별 규칙(src/Tessella/Core·App, spikes)은 *.cs 규칙보다 위에 둔다(docs/harness.md §5).
+# 폴더별 규칙(src/Tessella/Core·App, spikes, tools)은 *.cs 규칙보다 위에 둔다(docs/harness.md §5).
 # 반환: @( @{ Docs=[]; Reason=''; Sample='' } ) — Docs 조합별 1건(dedup).
 function Get-DocSyncReminders {
     param([string[]]$Files)
@@ -335,6 +335,7 @@ function Get-DocSyncReminders {
         @{ Pattern = '(^|/)NuGet\.config$'; Docs = @('docs/portable-design.md'); Reason = 'NuGet 소스 변경. 외부 피드 추가면 /security-review 필수.' }
         @{ Pattern = '^tests/'; Docs = @('docs/portable-design.md'); Reason = '테스트 변경 — portable-design §12 검증 체크리스트와 맞는지 확인' }
         @{ Pattern = '^spikes/'; Docs = @('spikes/README.md', 'docs/portable-design.md'); Reason = '결정용 실험 변경 — 결과를 spikes/README.md 에 남기고, 결정이 바뀌면 portable-design §11 도' }
+        @{ Pattern = '^tools/'; Docs = @('tools/README.md'); Reason = '개발 도구 변경 (앱 빌드 밖) — 사용법·결과를 tools/README.md 에. 만든 결과물(예: Tessella.ico)이 바뀌면 해당 기능 항목(CFG-05 등)도' }
         @{ Pattern = '^src/Tessella/Core/'; Docs = @('docs/portable-design.md', 'docs/features.md'); Reason = 'Core 변경 (Windows 기반 — 훅·저널·DPI·창 열거). 포터블 규칙·구현 원칙 서술(portable-design)과 기능 동작(features)이 맞는지 확인. Core 는 App 을 참조하지 않는다.' }
         @{ Pattern = '^src/Tessella/App/'; Docs = @('docs/features.md', 'docs/roadmap.md'); Reason = 'App 변경 (Tessella 기능) — 해당 기능 ID 항목(features)과 단계 완료 기준(roadmap)을 갱신.' }
         @{ Pattern = '\.cs$'; Docs = @('docs/features.md', 'docs/roadmap.md'); Reason = '코드 변경 — 기능 동작이 바뀌었으면 features.md 의 해당 기능 ID 항목, 단계 완료 기준을 채웠으면 roadmap.md 를 갱신. 포터블 규칙(CLAUDE.md 1~6)을 건드리면 portable-design.md 도.' }

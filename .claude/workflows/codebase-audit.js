@@ -42,7 +42,7 @@ const MAX_MODULES = 24
 
 phase('Scope')
 const scoped = await agent(
-  `Tessella 코드베이스에서 감사 대상 모듈/파일 목록을 만들어라. 저장소의 .cs 파일(bin/·obj/·tests/·spikes/·.claude/ 제외 — spikes 는 결정용 실험 코드)을 응집도 있는 단위(파일 또는 하위폴더)로 그룹화해 최대 ${MAX_MODULES}개 모듈 경로를 반환(초과 시 응집도 높은 단위로 병합). 엔트리포인트(Program*.cs)도 포함.`,
+  `Tessella 코드베이스에서 감사 대상 모듈/파일 목록을 만들어라. 저장소의 .cs 파일(bin/·obj/·tests/·spikes/·tools/·.claude/ 제외 — spikes 는 결정용 실험 코드, tools 는 앱 빌드에 들어가지 않는 개발 도구)을 응집도 있는 단위(파일 또는 하위폴더)로 그룹화해 최대 ${MAX_MODULES}개 모듈 경로를 반환(초과 시 응집도 높은 단위로 병합). 엔트리포인트(Program*.cs)도 포함.`,
   { label: 'scope', phase: 'Scope', agentType: 'explorer', schema: FILES_SCHEMA }
 )
 // null(Scope 에이전트 실패/schema 위반)과 빈 결과(정상 0개)를 구분 — null 을 []로 흡수하면 'modules 0개'로

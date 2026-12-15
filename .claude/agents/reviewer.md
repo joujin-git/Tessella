@@ -59,7 +59,7 @@ git grep --untracked -nE "<Use(WindowsForms|WPF)>\s*true" -- '*.csproj'   # 0 �
 # 기술 스택 (CLAUDE.md 「기술 스택」, portable-design §11)
 git grep --untracked -n "PackageReference" -- 'src/*.csproj' 'Directory.Build.*'   # Microsoft.Windows.CsWin32 하나만, PrivateAssets="all" — exe 에 들어가는 외부 패키지 0개
 git grep --untracked -nE "<DisableRuntimeMarshalling>\s*true|<CsWin32RunAsBuildTask>\s*true" -- 'src/*.csproj' 'Directory.Build.*'   # 2 — CsWin32 AOT 모드
-git ls-files --cached --others --exclude-standard 'src/*.cs' 'tests/*.cs' 'spikes/*.cs' | xargs -r grep -L "SPDX-License-Identifier: GPL-3.0-or-later"   # 0 — 모든 소스 파일 첫 줄에 라이선스 표기
+git ls-files --cached --others --exclude-standard 'src/*.cs' 'tests/*.cs' 'spikes/*.cs' 'tools/*.cs' | xargs -r grep -L "SPDX-License-Identifier: GPL-3.0-or-later"   # 0 — 모든 소스 파일 첫 줄에 라이선스 표기
 
 # 폴더 층 — Core 는 App 을 모른다 (src/Tessella/Core/README.md)
 git grep --untracked -nE "Tessella\.App\b" -- 'src/Tessella/Core/'   # 0

@@ -110,7 +110,7 @@ docs/
 |-----------|--------|------|
 | `release-review` | correctness·보안·포터블 규칙·동시성 4차원 병렬 리뷰 → 적대적 검증 → **빌드 게이트**(verifier). 포터블 차원은 버전 일관성과 원복 경로(시스템 설정 이전 값 — 규칙 4, 저널 — 규칙 6)도 점검. SCOPE 기본값은 직전 커밋 | pipeline + adversarial verify + build gate |
 | `bug-hunt` | LL 훅 콜백·큐·처리 스레드·WinEvent·UI 루프의 동시성·수명·상태 파일 경합을 안 나올 때까지 반복 탐색 | loop-until-dry + 다관점 렌즈 |
-| `codebase-audit` | .cs 모듈 전수 병렬 점검(tests/·spikes/ 제외) → 포터블 규칙 게이트 → AUDIT 종합 (`docs/audits/` 에 박제 권장) | scope→audit→gate |
+| `codebase-audit` | .cs 모듈 전수 병렬 점검(tests/·spikes/·tools/ 제외) → 포터블 규칙 게이트 → AUDIT 종합 (`docs/audits/` 에 박제 권장) | scope→audit→gate |
 | `design-compare` | 기능 설계 3안 제안 → judge panel 점수화 → 합성 (`args.feature` 필수) | judge panel |
 | `harness-optimize` | 하네스 구성요소 점검 → completeness critic | inspect + critic |
 
@@ -165,6 +165,7 @@ hook 이벤트 5개 + statusLine = pwsh 스크립트 6개. 모든 hook 은 `Invo
 | `NuGet.config` | docs/portable-design.md (외부 피드 추가면 `/security-review` 필수) |
 | `tests/` | docs/portable-design.md (§12 검증 체크리스트) |
 | `spikes/` | spikes/README.md, docs/portable-design.md (§11 결정 근거) |
+| `tools/` | tools/README.md (만든 결과물이 바뀌면 해당 기능 항목도 — 예: 아이콘은 features.md CFG-05) |
 | `src/Tessella/Core/` | docs/portable-design.md, docs/features.md |
 | `src/Tessella/App/` | docs/features.md (해당 기능 ID), docs/roadmap.md (단계 완료 기준) |
 | 그 밖의 `*.cs` | docs/features.md, docs/roadmap.md |
@@ -222,7 +223,7 @@ git 이 유일한 연결점이다.
 - SessionEnd 의 wip 커밋은 의미 없는 메시지로 묶인다 — 가능하면 `/wrap-up` 후 종료. SessionEnd 의 push 실패는 다음 SessionStart 의 「최근 hook 에러」로만 보인다
 - SessionEnd 의 「이 세션 파일만」 커밋은 Edit/Write 기록에 기댄다 — Bash/PowerShell 로 한 편집은 빠져 디스크에 남는다(안전한 쪽)
 - historian 자동 호출은 hook 으로 불가능 — `/wrap-up` 이나 메인 세션이 위임
-- **verifier 는 창 조작 동작을 검증하지 못한다** — 자석 흡착·구역 맞추기·끄는 중 오른쪽 버튼·강제 종료 후 원복·포터블 흔적 검사(`docs/portable-design.md` 12절, 관리자 터미널)는 사람이 실제 데스크톱에서 확인해야 한다. Tessella.exe 는 전역 입력 훅을 걸므로 서브에이전트가 자동 실행하지 않는다
+- **verifier 는 창 조작 동작을 검증하지 못한다** — 자석 흡착·구역 맞추기·끄는 중 오른쪽 버튼·강제 종료 후 원복은 사람이 실제 데스크톱에서 확인해야 한다. 포터블 흔적 검사(`docs/portable-design.md` 12절 — 기본은 Windows Sandbox, 멀티 모니터·혼합 DPI·실제 그래픽 카드 항목은 실제 데스크톱)도 사람이 Tessella 를 띄워 써 봐야 해서 자동 검증에 넣지 않는다. Tessella.exe 는 전역 입력 훅을 걸므로 서브에이전트가 자동 실행하지 않는다
 - 적대적 검증은 같은 모델이 같은 코드를 다시 읽는 방식이라 공통 오독은 못 거른다 — 빌드 게이트와 사람의 실행 확인이 보완
 - transcript 발췌는 Claude Code 내부 transcript 형식에 의존 — 버전업으로 깨지면 turn 블록에 `(text 응답 없음 …)` 마커가 반복된다
 - `.claude/state/` 는 git 추적 안 함 — 장비마다 따로 (의도된 동작)

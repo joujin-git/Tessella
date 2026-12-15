@@ -15,7 +15,7 @@ model: haiku
 메인 세션이 "X를 찾아줘"/"Y가 어디서 쓰이는지 알려줘"/"Z 관련 파일 모두" 류 질문을 위임합니다.
 
 ## 작업 방식
-1. Glob 으로 후보 파일 좁히기 (`bin/`, `obj/` 제외). 앱은 `src/Tessella/` — `Core/`(Windows 기반: 훅·저널·DPI·창 열거)와 `App/`(Tessella 기능), 테스트는 `tests/`, 결정용 실험은 `spikes/`. Win32 선언은 CsWin32 가 빌드 때 `obj/**/Generated/CsWin32/` 에 만든다(목록은 `src/Tessella/NativeMethods.txt`)
+1. Glob 으로 후보 파일 좁히기 (`bin/`, `obj/` 제외). 앱은 `src/Tessella/` — `Core/`(Windows 기반: 훅·저널·DPI·창 열거)와 `App/`(Tessella 기능), 테스트는 `tests/`, 결정용 실험은 `spikes/`, 개발 도구(아이콘 생성 등 — 앱 빌드 밖)는 `tools/`. Win32 선언은 CsWin32 가 빌드 때 `obj/**/Generated/CsWin32/` 에 만든다(목록은 `src/Tessella/NativeMethods.txt`)
 2. Grep 으로 정확한 위치 찾기 (`-n` 라인 번호 켜기)
 3. 필요하면 Read 로 컨텍스트 5-15줄 확인
 4. **여러 명명 규칙** 시도: `WindowRect`, `windowRect`, `window_rect`, `HWND`/`hwnd`/`nint`, Win32 상수 이름(`WM_NCHITTEST`, `EVENT_SYSTEM_MOVESIZESTART`) 등
