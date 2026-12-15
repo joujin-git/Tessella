@@ -8,6 +8,7 @@
 - [실사용 폴더 D:\_portable\Tessella](deploy-portable-folder.md) — 최종 Release exe 를 여기 복사. Tessella_*.* 는 건드리지 않음, 떠 있으면 잠김.
 - [자율 진행 지시 → 결정 기록](autonomy-grant-record-decisions.md) — 「알아서 결정·계속」 지시 땐 인터뷰 대신 정하고 docs/plans 에 모아 검토받기. 범위 확장은 여전히 금지.
 - [AquaSnap 강제 종료 = 화면 끝 스냅 꺼짐](aquasnap-kill-dockmoving.md) — E2E 전 AquaSnap 종료 후 DockMoving·SnapSizing 을 레지스트리 값으로 복구, 끝나면 AquaSnap 재시작.
+- [PowerShell 일괄 치환 함정](ps-edit-helper-pitfalls.md) — 쌍 하나짜리 배열이 풀려 조용히 안 바뀜(`(,@(a,b))` 로), 큰따옴표 안 백틱이 따옴표 이스케이프 → 마크다운은 Edit 도구.
 
 아래는 KoEnVue 에서 얻은 작업 교훈 — 사례는 KoEnVue 것이지만 Tessella 에도 그대로 적용한다.
 
