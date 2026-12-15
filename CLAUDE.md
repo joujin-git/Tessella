@@ -51,7 +51,7 @@
 ## 빌드
 
 - `dotnet build Tessella.slnx` → `dotnet publish src/Tessella/Tessella.csproj -c Release -r win-x64` (exe: `src/Tessella/bin/Release/net10.0-windows/win-x64/publish/Tessella.exe`)
-- 테스트는 csproj 경로를 적는다: `dotnet test tests/Tessella.Tests/Tessella.Tests.csproj`. 결정용 실험 프로그램은 `spikes/`(솔루션 밖)
+- 테스트는 csproj 경로를 적는다: `dotnet test tests/Tessella.Tests/Tessella.Tests.csproj`. 결정용 실험 프로그램은 `spikes/`, 개발 도구(아이콘 생성 `tools/IconGen` 등)는 `tools/`(둘 다 솔루션 밖)
 
 ## 작업 흐름
 

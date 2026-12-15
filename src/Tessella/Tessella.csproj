@@ -8,6 +8,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- 앱 아이콘(직소 퍼즐 4조각, 2026-12-15 확정). tools/IconGen 으로 만든다 — 디자인을 바꾸면 그 도구로 다시 만든다. -->
+    <ApplicationIcon>Tessella.ico</ApplicationIcon>
 
     <!-- NativeAOT 단일 exe. RuntimeIdentifier 는 publish 때 -r win-x64 로 준다
          (여기 고정하면 테스트 프로젝트가 이 프로젝트를 참조할 때 런타임 식별자가 엇갈린다). -->

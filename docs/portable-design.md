@@ -48,6 +48,7 @@ Tessella가 쓰지 않아도 Windows가 모든 프로그램에 대해 남기는 
 | 탐색기 실행 기록 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist`, 최근 항목, 점프 목록 | 탐색기에서 더블클릭해 실행했을 때 |
 
 - 그래픽 드라이버의 셰이더 캐시(`%LOCALAPPDATA%\D3DSCache`, `%LOCALAPPDATA%\AMD\DxCache` 등)는 **예외가 아니다**. Tessella가 그래픽 카드로 그려서 생기는 흔적이므로 Tessella 책임이다. 이 노트북에는 GPU를 쓴 앱마다 `D3DSCache` 아래 폴더가 생겨 있다(2026-12-11 기준 9개). 2026-12-11 실험에서 Direct2D로 사각형·타원을 그렸을 때는 이런 캐시가 생기지 않았다(11절, `spikes/README.md`)
+- exe 아이콘(2026-12-15 추가, `tools/IconGen`)은 탐색기가 아이콘 캐시(`%LOCALAPPDATA%\Microsoft\Windows\Explorer\iconcache_*.db`)에 적을 수 있다. 탐색기에 보이는 모든 exe에 생기는 Windows 기록인지 첫 흔적 검사(P1)에서 확인하고, 그렇다면 위 예외 목록에 넣을지 사용자와 정한다
 - "흔적 제거" 메뉴는 이 예외 목록을 지우지 않는다. Windows가 관리하는 기록이고, Tessella가 떠 있는 동안에는 다시 만들어지기 때문이다
 
 ## 3. 전역 감시 구조 (DLL 인젝션 없음)
@@ -158,7 +159,7 @@ Tessella가 쓰지 않아도 Windows가 모든 프로그램에 대해 남기는 
 | 설정 화면 | 없음 — 설정 파일(`Tessella_config.json`)만 (2026-12-12 결정) | 기능을 줄여 설정 항목이 적다. 설정 창을 만드는 비용에 비해 얻는 것이 작다. 트레이 메뉴에 「설정 파일 열기」를 둔다 |
 | 미리보기 테두리·구역 표시 | Direct2D, 그래픽 카드 사용 (기본 렌더 타깃) | 화면 품질(반투명·가장자리·애니메이션)이 가장 좋다. 2026-12-11 흔적 실험에서 그래픽 카드·소프트웨어 모드 모두 그래픽 캐시·레지스트리·AppData 흔적이 0건이었다(아래) |
 | 화면 언어 | 한국어·영어 (자동/한국어/영어 선택) | 화면 문구는 처음부터 한 곳(문구 표)에 모은다. 로그와 설정 파일 키는 영어 |
-| 폴더 | `src/Tessella/`(앱 — `Core/` Windows 기반, `App/` Tessella 기능, App→Core 한 방향), `tests/Tessella.Tests/`(xUnit v2), `spikes/`(결정용 실험, 솔루션 밖), 솔루션 `Tessella.slnx` | 앱 빌드에 테스트·실험 코드가 섞이지 않는다. 저널·훅 같은 기반이 기능 코드에 섞이지 않는다 |
+| 폴더 | `src/Tessella/`(앱 — `Core/` Windows 기반, `App/` Tessella 기능, App→Core 한 방향), `tests/Tessella.Tests/`(xUnit v2), `spikes/`(결정용 실험, 솔루션 밖), `tools/`(개발 도구 — 아이콘 생성 등, 솔루션 밖), 솔루션 `Tessella.slnx` | 앱 빌드에 테스트·실험 코드가 섞이지 않는다. 저널·훅 같은 기반이 기능 코드에 섞이지 않는다 |
 | 버전 | 네 자리(`0.1.0.0`) — csproj·git 태그·변경 기록·릴리즈 제목 모두 같은 형식 | KoEnVue와 같은 규칙. Windows 파일 버전 표시와 그대로 맞는다 |
 | 라이선스 | GPL-3.0-or-later (`LICENSE`) | 고쳐서 배포하는 사람도 소스를 같은 조건으로 공개해야 한다. 소스 파일 첫 줄에 `// SPDX-License-Identifier: GPL-3.0-or-later`를 둔다 |
 
