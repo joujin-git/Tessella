@@ -19,6 +19,8 @@ tests/Tessella.E2E/bin/Debug/net10.0-windows/Tessella.E2E.exe --tessella <Tessel
 |---|---|
 | `--experiments` | Tessella 없이 Windows 동작만 잰다(저장하지 않는 「창 맞춤 끄기」가 스냅을 멈추는지, Win+방향키 부작용) |
 | `--attach <작업 폴더> --admin` | 이미 떠 있는 Tessella 에 붙어 관리자 권한 창 시나리오를 돈다. E2E 를 관리자 권한으로 돌려야 관리자 창을 끌 수 있다(SendInput 은 더 높은 권한 창에 막힌다) |
+| `--realapps` | 실제 앱(Windows 11 메모장·탐색기·계산기)을 열어 다른 창 옆에 끌어 놓고 붙는지 본다. 연 창은 닫는다(메모장은 이전 세션 탭을 되살릴 수 있다) |
+| `--repeat N` | 고른 시나리오를 N 번 반복하고, 시작·끝·바퀴마다 Tessella 의 GDI·USER 객체와 메모리를 보여 준다(오래 써도 새지 않는지 — `resources-stable` 점검) |
 | `--swap` | 마우스 버튼을 바꾼(왼손잡이) 상태로 돈다. 저장하지 않는 변경이고 끝나면 되돌리지만 **Sandbox 에서만 쓴다** |
 | `--showcase <폴더>` | 시나리오 대신, 끌기를 놓지 않은 채 미리보기 테두리·구역 표시를 화면 캡처(BMP)로 남긴다. 통과·실패는 없다 — 사람이 그림을 본다 |
 

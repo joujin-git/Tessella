@@ -36,7 +36,7 @@ internal static unsafe class Program
         _work = Arg(args, "--work") ?? Path.Combine(Path.GetTempPath(), "TessellaE2E");
         bool experiments = args.Contains("--experiments");
         string? attach = Arg(args, "--attach");
-        var scenarios = experiments ? Experiments.All() : args.Contains("--admin") ? Scenarios.Admin() : Scenarios.All();
+        var scenarios = experiments ? Experiments.All() : args.Contains("--admin") ? Scenarios.Admin() : args.Contains("--realapps") ? RealApps.All() : Scenarios.All();
         if (attach is not null)
         {
             // 이미 떠 있는 Tessella(그 작업 폴더)에 붙는다 — 권한이 다른 프로세스끼리 시험할 때.
