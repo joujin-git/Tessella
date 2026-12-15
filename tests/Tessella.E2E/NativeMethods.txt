@@ -44,3 +44,5 @@ SC_*
 GetClassName
 EnumWindows
 GetAsyncKeyState
+IsWindowArranged
+IsIconic

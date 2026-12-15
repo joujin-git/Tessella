@@ -19,6 +19,17 @@ internal static unsafe class SystemSnap
         return !PInvoke.SystemParametersInfo(SYSTEM_PARAMETERS_INFO_ACTION.SPI_GETWINARRANGING, 0, &value, 0) || value != 0;
     }
 
+    /// <summary>
+    /// 화면 끝으로 끌면 Windows 가 스냅하는가 — 「창 맞춤」(SPI_GETWINARRANGING)과 그 하위의 화면 끝 스냅(SPI_GETDOCKMOVING)이 둘 다 켜져야 한다.
+    /// 다른 창 관리 앱(AquaSnap 등)은 실행 중에 화면 끝 스냅만 저장하지 않는 방식으로 꺼 두기도 한다(2026-12-15 실험).
+    /// </summary>
+    public static bool IsEdgeSnapActive()
+    {
+        if (!IsArrangingEnabled()) return false;
+        int value = 1;
+        return !PInvoke.SystemParametersInfo(SYSTEM_PARAMETERS_INFO_ACTION.SPI_GETDOCKMOVING, 0, &value, 0) || value != 0;
+    }
+
     /// <summary>끄는 동안 창 내용을 보이는가(SPI_GETDRAGFULLWINDOWS). 꺼져 있으면 테두리만 움직이고 창은 놓을 때 옮겨진다.</summary>
     public static bool IsDragFullWindows()
     {

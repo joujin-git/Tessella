@@ -34,13 +34,14 @@ internal static unsafe class Program
         string? exe = Arg(args, "--tessella");
         string? only = Arg(args, "--only");
         _work = Arg(args, "--work") ?? Path.Combine(Path.GetTempPath(), "TessellaE2E");
-        var scenarios = Scenarios.All();
+        bool experiments = args.Contains("--experiments");
+        var scenarios = experiments ? Experiments.All() : Scenarios.All();
         if (args.Contains("--list"))
         {
             foreach (var s in scenarios) Console.WriteLine(s.Name);
             return 0;
         }
-        if (exe is null || !File.Exists(exe))
+        if (!experiments && (exe is null || !File.Exists(exe)))
         {
             Console.WriteLine("usage: Tessella.E2E --tessella <path to Tessella.exe> [--work <folder>] [--only a,b] [--list]");
             return 2;
@@ -51,9 +52,10 @@ internal static unsafe class Program
             scenarios = scenarios.Where(s => names.Any(n => s.Name.Contains(n, StringComparison.OrdinalIgnoreCase))).ToList();
         }
 
+        bool arrangingAtStart = Experiments.GetArranging();
         _monitors = ReadMonitors();
         foreach (var m in _monitors) Console.WriteLine($"monitor bounds={m.Bounds} work={m.Work} dpi={m.Dpi}{(m.Primary ? " primary" : "")}");
-        PrepareWork(exe);
+        if (!experiments) PrepareWork(exe!);
         _ui = new TestUi();
         var backdrops = new List<HWND>();
         try
@@ -65,7 +67,7 @@ internal static unsafe class Program
                 backdrops.Add(b);
             }
             Thread.Sleep(300);
-            StartTessella();
+            if (!experiments) StartTessella();
 
             foreach (var s in scenarios)
             {
@@ -94,17 +96,30 @@ internal static unsafe class Program
         }
         finally
         {
-            StopTessella();
+            if (!experiments) StopTessella();
+            // 테스트가 중간에 멈춰도 Windows 스냅 설정은 시작할 때 값으로 돌려 둔다.
+            if (Experiments.GetArranging() != arrangingAtStart) Experiments.SetArranging(arrangingAtStart, persist: false);
             foreach (var b in backdrops) _ui.Destroy(b);
             _ui.Dispose();
         }
 
         // 로그 점검: 오류 줄, 훅 걸기·풀기 짝.
+        if (!experiments) CheckLog();
+        return Finish();
+    }
+
+    private static void CheckLog()
+    {
         string log = File.Exists(_log) ? File.ReadAllText(_log) : "";
         int errors = log.Split('\n').Count(l => l.Contains("[ERR]"));
         Results.Add(("log-no-errors", errors == 0, $"{errors} error lines"));
         int installs = Count(log, "mouse hook installed"), removes = Count(log, "mouse hook removed");
         Results.Add(("hook-installed-only-while-dragging", installs == removes, $"installed={installs} removed={removes}"));
+    }
+
+    private static int Finish()
+    {
+        Directory.CreateDirectory(_work);
 
         int failed = Results.Count(r => !r.Pass);
         Console.WriteLine();
@@ -148,19 +163,47 @@ internal static unsafe class Program
     public static void WriteConfig(string json) =>
         File.WriteAllText(Path.Combine(_work, "Tessella_config.json"), json, new UTF8Encoding(false));
 
-    private static void StartTessella()
+    public static string StatePath => Path.Combine(_work, "Tessella_state.json");
+
+    public static string ReadState() => File.Exists(StatePath) ? File.ReadAllText(StatePath) : "";
+
+    /// <summary>트레이 메뉴 명령(테스트 실행 전용 통로 — TessellaApp.WmTestCommand).</summary>
+    public static void Command(uint cmd)
     {
+        foreach (HWND h in FindWindows((uint)_tessella!.Id, "Tessella.Main")) PInvoke.PostMessage(h, PInvoke.WM_APP + 50, cmd, 0);
+        Thread.Sleep(600);
+    }
+
+    public static void Restart(bool kill)
+    {
+        if (kill) { _tessella!.Kill(); _tessella.WaitForExit(5000); }
+        else StopQuiet();
+        StartTessella();
+    }
+
+    public static void StopQuiet()
+    {
+        if (_tessella is null || _tessella.HasExited) return;
+        foreach (HWND h in FindWindows((uint)_tessella.Id, "Tessella.Main")) PInvoke.PostMessage(h, PInvoke.WM_CLOSE, 0, 0);
+        _tessella.WaitForExit(5000);
+    }
+
+    public static void StartTessella()
+    {
+        int before = Count(ReadLogSafe(), "] running");
         var psi = new ProcessStartInfo(Path.Combine(_work, "Tessella.exe"), "--instance-tag e2e") { UseShellExecute = false, WorkingDirectory = _work };
         psi.Environment["TESSELLA_NO_DIALOGS"] = "1";
         _tessella = Process.Start(psi);
         var sw = Stopwatch.StartNew();
         while (sw.ElapsedMilliseconds < 10_000)
         {
-            if (File.Exists(_log) && ReadLog().Contains("] running")) return;
+            if (File.Exists(_log) && Count(ReadLog(), "] running") > before) return;
             Thread.Sleep(100);
         }
         throw new InvalidOperationException("Tessella did not start");
     }
+
+    private static string ReadLogSafe() => File.Exists(_log) ? ReadLog() : "";
 
     public static string ReadLog()
     {

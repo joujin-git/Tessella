@@ -106,7 +106,7 @@ internal sealed unsafe class TessellaApp : IWinEventSink, IDragHost, IDisposable
     private void LogEnvironment()
     {
         Log.Info($"Tessella {AppVersion.Current} pid={Environment.ProcessId} elevated={ProcessInfo.IsSelfElevated} folder={_files.Directory} writable={_files.IsWritable}");
-        Log.Info($"windows snap(arranging)={SystemSnap.IsArrangingEnabled()} dragFullWindows={SystemSnap.IsDragFullWindows()} swappedButtons={Buttons.Swapped}");
+        Log.Info($"windows snap(arranging)={SystemSnap.IsArrangingEnabled()} edgeSnap={SystemSnap.IsEdgeSnapActive()} dragFullWindows={SystemSnap.IsDragFullWindows()} swappedButtons={Buttons.Swapped}");
         // 모니터 이름과 식별자 — 설정 파일의 monitors 에 쓸 수 있다(MON-01).
         foreach (var m in MonitorReader.ReadAll()) Log.Info($"monitor {m.Describe()}");
     }

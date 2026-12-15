@@ -272,7 +272,7 @@ internal sealed class DragController : IDisposable
             return;
         }
         // 커서가 Windows 스냅이 동작할 화면 끝에 닿은 동안에는 미리보기를 숨긴다(MAG-01).
-        if (s.Current.Kind == DragKind.Move && SystemSnap.IsArrangingEnabled() && SystemSnap.IsAtSnapEdge(cx, cy, s.Monitors))
+        if (s.Current.Kind == DragKind.Move && SystemSnap.IsEdgeSnapActive() && SystemSnap.IsAtSnapEdge(cx, cy, s.Monitors))
         {
             _preview.Hide();
             return;

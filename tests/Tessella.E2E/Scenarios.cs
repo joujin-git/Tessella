@@ -362,5 +362,155 @@ internal static class Scenarios
             c.Forget(a);
             return r;
         }),
+        new("MAG-01 Windows Snap at screen edge is left to Windows", c =>
+        {
+            if (!SnapOn()) return (true, "skipped — Windows edge snap is off on this PC");
+            var a = c.Window(Rect.Xywh(c.Wa.Right - 900, c.Wa.Top + 300, 600, 400));
+            int before = c.LogCount("Windows Snap arranged");
+            DragToEdgeAndDwell(c, a, c.Primary.Bounds.Right - 1);
+            bool arranged = PInvoke.IsWindowArranged(a);
+            var f = c.F(a);
+            Input.Press(0x1B); // Snap Assist 닫기
+            int after = c.LogCount("Windows Snap arranged");
+            return (arranged && after > before, $"arranged={arranged} tessellaStepsBack={after - before} frame={f}");
+        }),
+        new("ZONE-01 zones win over Windows Snap", c =>
+        {
+            if (!SnapOn()) return (true, "skipped — Windows edge snap is off on this PC");
+            var a = c.Window(Rect.Xywh(c.Wa.Right - 900, c.Wa.Top + 300, 600, 400));
+            DragToEdgeAndDwell(c, a, c.Primary.Bounds.Right - 1, beforeEdge: () => { Input.RightClick(); Thread.Sleep(80); Input.RightClick(); Thread.Sleep(120); });
+            Thread.Sleep(400);
+            Input.Press(0x1B);
+            var r = Ctx.Expect(c.F(a), Ctx.Zone(c.Wa, 2.0 / 3, 0, 1, 1), "zone ");
+            c.Forget(a);
+            return r;
+        }),
+        new("MAG-01 maximized window dragged down is handled on drop", c =>
+        {
+            var a = c.Window(Rect.Xywh(c.Wa.Left + 800, c.Wa.Top + 300, 600, 400));
+            c.Ui.Invoke(() => PInvoke.ShowWindow(a, SHOW_WINDOW_CMD.SW_MAXIMIZE));
+            Thread.Sleep(500);
+            int before = c.LogCount("drop:");
+            var (x, y) = (c.Wa.Left + 1000, c.Wa.Top + 12);
+            c.Ui.Activate(a);
+            Input.Drag(x, y, x + 50, y + 300);
+            Thread.Sleep(Ctx.SettleMs);
+            int after = c.LogCount("drop:");
+            bool zoomed = PInvoke.IsZoomed(a);
+            return (!zoomed && after > before, $"restored={!zoomed} dropHandled={after - before} frame={c.F(a)}");
+        }),
+        new("CFG-05 pause stops snapping, resume restarts", c =>
+        {
+            Program.Command(2); // 일시 정지
+            var a = c.Window(Rect.Xywh(c.Wa.Left + 40, c.Wa.Top + 200, 600, 400));
+            c.DragBy(a, -33, 0);
+            var paused = Ctx.Expect(c.F(a), Rect.Xywh(c.Wa.Left + 7, c.Wa.Top + 200, 600, 400), "paused ");
+            Program.Command(2); // 다시 시작
+            // Windows 는 4px 보다 짧은 움직임을 끌기로 보지 않는다 — 멀리 갔다가 돌아와 3px 만 옮긴다.
+            c.Ui.Activate(a);
+            var (px, py) = c.Caption(a);
+            Input.Drag(px, py, px + 60, py, release: false);
+            for (int i = 1; i <= 10; i++) { Input.MoveTo(px + 60 - i * 7 + 3 * i / 10 * 0, py); Thread.Sleep(10); }
+            Input.MoveTo(px - 3, py);
+            Thread.Sleep(80);
+            Input.LeftUp();
+            Thread.Sleep(Ctx.SettleMs);
+            var resumed = Ctx.Expect(c.F(a), Rect.Xywh(c.Wa.Left, c.Wa.Top + 200, 600, 400), "resumed ");
+            return Ctx.All(paused, resumed);
+        }),
+        new("CFG-07 toggle turns Windows Snap off and back on", c =>
+        {
+            Program.Command(10);
+            bool offNow = !Experiments.GetArranging();
+            bool recorded = Program.ReadState().Contains("\"disableWindowSnap\": true");
+            Program.Command(10);
+            bool onAgain = Experiments.GetArranging();
+            bool cleared = !Program.ReadState().Contains("\"disableWindowSnap\": true");
+            return (offNow && recorded && onAgain && cleared, $"off={offNow} recorded={recorded} restored={onAgain} recordCleared={cleared}");
+        }),
+        new("CFG-07 restored on exit, applied again on next start", c =>
+        {
+            Program.Command(10);
+            bool off1 = !Experiments.GetArranging();
+            Program.StopQuiet();
+            bool restoredOnExit = Experiments.GetArranging();
+            Program.StartTessella();
+            Thread.Sleep(300);
+            bool offAgain = !Experiments.GetArranging();
+            Program.Command(10);
+            bool on = Experiments.GetArranging();
+            return (off1 && restoredOnExit && offAgain && on, $"off={off1} restoredOnExit={restoredOnExit} offAfterRestart={offAgain} onAfterToggle={on}");
+        }),
+        new("CFG-07 force-kill then restart keeps the original value recoverable", c =>
+        {
+            Program.Command(10);
+            Program.Restart(kill: true);
+            Thread.Sleep(300);
+            bool stillOff = !Experiments.GetArranging();
+            bool recorded = Program.ReadState().Contains("\"snapPrevious\": 1");
+            Program.Command(10); // 끄면 원래 값(켬)으로
+            bool restored = Experiments.GetArranging();
+            return (stillOff && recorded && restored, $"offAfterRestart={stillOff} previousRecorded={recorded} restoredAfterToggle={restored}");
+        }),
+        new("CFG-07 user turning Snap back on in Windows is respected", c =>
+        {
+            Program.Command(10);
+            bool off = !Experiments.GetArranging();
+            Experiments.SetArranging(true, persist: false); // Windows 설정에서 사용자가 다시 켬
+            Thread.Sleep(1800);
+            bool optionCleared = !Program.ReadState().Contains("\"disableWindowSnap\": true");
+            Program.StopQuiet();
+            bool stillOn = Experiments.GetArranging();
+            Program.StartTessella();
+            Thread.Sleep(300);
+            bool notReapplied = Experiments.GetArranging();
+            return (off && optionCleared && stillOn && notReapplied, $"off={off} optionCleared={optionCleared} onAfterExit={stillOn} notReappliedOnStart={notReapplied}");
+        }),
+        new("CFG-07 another PC's record does not change this PC", c =>
+        {
+            Program.StopQuiet();
+            File.WriteAllText(Program.StatePath, """{ "machines": [ { "id": "0000000000000000", "disableWindowSnap": true, "snapChanged": true, "snapPrevious": 1, "autostart": true, "runAsAdmin": true } ], "zoneMemory": {} }""");
+            Program.StartTessella();
+            Thread.Sleep(500);
+            bool on = Experiments.GetArranging();
+            string log = Program.ReadLog();
+            bool notElevated = !log.Contains("relaunched as administrator");
+            Program.StopQuiet();
+            bool kept = Program.ReadState().Contains("0000000000000000");
+            File.Delete(Program.StatePath);
+            Program.StartTessella();
+            return (on && notElevated && kept, $"snapUnchanged={on} notElevated={notElevated} otherRecordKept={kept}");
+        }),
+        new("CFG-10 cleanup restores Snap and clears this PC's records", c =>
+        {
+            Program.Command(10);
+            bool off = !Experiments.GetArranging();
+            Program.Command(21);
+            bool on = Experiments.GetArranging();
+            bool cleared = !Program.ReadState().Contains("\"disableWindowSnap\": true");
+            return (off && on && cleared, $"off={off} restored={on} recordCleared={cleared}");
+        }),
     ];
+
+    private static bool SnapOn() => Experiments.GetArranging() && GetDockMoving();
+
+    private static unsafe bool GetDockMoving()
+    {
+        int v = 1;
+        PInvoke.SystemParametersInfo(SYSTEM_PARAMETERS_INFO_ACTION.SPI_GETDOCKMOVING, 0, &v, 0);
+        return v != 0;
+    }
+
+    private static void DragToEdgeAndDwell(Ctx c, HWND a, int edgeX, Action? beforeEdge = null)
+    {
+        c.Ui.Activate(a);
+        Thread.Sleep(80);
+        var (x, y) = c.Caption(a);
+        Input.Drag(x, y, edgeX - 300, y, steps: 20, release: false);
+        beforeEdge?.Invoke();
+        for (int i = 0; i <= 10; i++) { Input.MoveTo(edgeX - 300 + i * 30, y); Thread.Sleep(10); }
+        for (int i = 0; i < 10; i++) { Input.MoveTo(edgeX, y + (i % 2)); Thread.Sleep(80); }
+        Input.LeftUp();
+        Thread.Sleep(1300);
+    }
 }
