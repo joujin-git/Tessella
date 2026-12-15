@@ -124,7 +124,8 @@ internal sealed class DragController : IDisposable
 
     // ---------------------------------------------------------------- 시작
 
-    public void OnMoveSizeStart(HWND hwnd)
+    /// <param name="eventTime">WinEvent 시각(GetTickCount 밀리초) — 신호부터 훅이 걸릴 때까지의 틈을 잰다.</param>
+    public void OnMoveSizeStart(HWND hwnd, uint eventTime)
     {
         if (_session is not null) EndSession("new drag started", apply: false);
         if (_host.Paused) return;
@@ -154,47 +155,57 @@ internal sealed class DragController : IDisposable
         MonitorInfo? mon = MonitorAt(monitors, cursor.X, cursor.Y);
         double scale = mon?.Scale ?? 1.0;
 
-        // 마우스 훅은 끄는 동안에만 건다(docs/portable-design.md 3절). 오른쪽 버튼을 놓치는 틈을 줄이려고 다른 준비(적중 판정·붙을 후보 모으기)보다 먼저 건다.
-        // 보조 버튼은 구역 대상 창을 옮길 때만, 레이아웃이 있는 모니터 위에서만 삼킨다 — 크기 조절로 판명되면 아래에서 끈다.
+        // 마우스 훅은 끄는 동안에만, 그것도 오른쪽 버튼을 삼킬 일이 있을 때만 건다(docs/portable-design.md 3절 — 전역 훅이 걸린 시간을 줄인다).
+        // 삼킬 일: 구역 대상 창을 옮기고, 레이아웃이 있는 모니터가 있을 때(ZONE-01). 놓치는 틈을 줄이려고 다른 준비보다 먼저 건다.
         bool zoneEligible = WindowRules.IsZoneTarget(facts, s.Excluded);
         RectI[] areas = [.. monitors.Where(m => s.LayoutsFor(m).Count > 0).Select(m => m.Bounds)];
-        _hook.Install(zoneEligible, areas);
+        bool hooked = zoneEligible && areas.Length > 0;
+        if (hooked) _hook.Install(true, areas, eventTime);
 
-        var guess = HitTest(hwnd, cursor.X, cursor.Y);
-        if (guess.Kind == DragKind.Unknown)
-            guess = DragInference.FromGeometry(facts.Frame, cursor.X, cursor.Y, scale, facts.IsResizable);
-        bool swallow = zoneEligible && guess.Kind != DragKind.Resize;
-        if (swallow != zoneEligible) _hook.Install(swallow, areas);
-
-        long collectStarted = Stopwatch.GetTimestamp();
-        List<SnapWindow> candidates = CollectCandidates(hwnd, s);
-        double collectMs = Stopwatch.GetElapsedTime(collectStarted).TotalMilliseconds;
-
-        var session = new Session
+        try
         {
-            Hwnd = hwnd,
-            Facts = facts,
-            Settings = s,
-            ZoneEligible = zoneEligible,
-            Guess = guess,
-            Current = guess,
-            StartFrame = facts.Frame,
-            StartCursorX = cursor.X,
-            StartCursorY = cursor.Y,
-            StartedMaximized = facts.Maximized,
-            FullDrag = SystemSnap.IsDragFullWindows(),
-            Monitors = monitors,
-            Candidates = candidates,
-            WorkAreas = [.. monitors.Select(m => m.WorkArea)],
-            StartedAt = started,
-            LastFrame = facts.Frame,
-        };
-        _session = session;
-        _host.StartTimer(TimerTick, TickMs);
+            var guess = HitTest(hwnd, cursor.X, cursor.Y);
+            if (guess.Kind == DragKind.Unknown)
+                guess = DragInference.FromGeometry(facts.Frame, cursor.X, cursor.Y, scale, facts.IsResizable);
+            bool swallow = hooked && guess.Kind != DragKind.Resize;
+            if (hooked && !swallow) MouseHookThread.SetSwallow(false); // 크기 조절 중 오른쪽 버튼은 그대로 전달(ZONE-01)
 
-        Log.Info($"drag start {facts.Describe()} kind={guess.Kind} edges={guess.Edges} zones={(swallow ? "yes" : "no")} maximized={facts.Maximized} candidates={candidates.Count} ({collectMs:F1} ms)");
+            long collectStarted = Stopwatch.GetTimestamp();
+            List<SnapWindow> candidates = CollectCandidates(hwnd, s);
+            double collectMs = Stopwatch.GetElapsedTime(collectStarted).TotalMilliseconds;
+
+            var session = new Session
+            {
+                Hwnd = hwnd,
+                Facts = facts,
+                Settings = s,
+                ZoneEligible = hooked,
+                Guess = guess,
+                Current = guess,
+                StartFrame = facts.Frame,
+                StartCursorX = cursor.X,
+                StartCursorY = cursor.Y,
+                StartedMaximized = facts.Maximized,
+                FullDrag = SystemSnap.IsDragFullWindows(),
+                Monitors = monitors,
+                Candidates = candidates,
+                WorkAreas = [.. monitors.Select(m => m.WorkArea)],
+                StartedAt = started,
+                LastFrame = facts.Frame,
+            };
+            _session = session;
+            _host.StartTimer(TimerTick, TickMs);
+
+            Log.Info($"drag start {facts.Describe()} kind={guess.Kind} edges={guess.Edges} zones={(swallow ? "yes" : "no")} maximized={facts.Maximized} candidates={candidates.Count} ({collectMs:F1} ms)");
+        }
+        catch (Exception ex)
+        {
+            // 훅을 건 채 세션 없이 끝나면 레이아웃 모니터 전체에서 오른쪽 클릭이 사라진다 — 반드시 푼다.
+            if (hooked) _hook.RequestUninstall();
+            _session = null;
+            Log.Error($"drag start failed: {ex}");
+        }
     }
-
     private static (DragKind Kind, Edges Edges) HitTest(HWND hwnd, int x, int y)
     {
         // 적중 판정은 Per-Monitor 인식 창에만 묻는다 — 그 밖의 창은 좌표가 가상화되어 결과를 믿기 어렵다.
@@ -261,6 +272,8 @@ internal sealed class DragController : IDisposable
             ? Win32Window.GetFrameBounds(s.Hwnd)
             : DragInference.Project(s.StartFrame, s.Current.Kind == DragKind.Unknown ? DragKind.Move : s.Current.Kind, s.Current.Edges, c.X - s.StartCursorX, c.Y - s.StartCursorY);
         if (s.FullDrag) s.Current = DragInference.Refine(s.Guess, s.StartFrame, frame, s.StartedMaximized);
+        // 크기 조절로 판명되면 그 뒤 오른쪽 버튼은 앱에 그대로 보낸다(ZONE-01 「옮길 때만」).
+        if (s.ZoneEligible && s.Current.Kind == DragKind.Resize) MouseHookThread.SetSwallow(false);
         s.LastFrame = frame;
 
         MonitorInfo? mon = MonitorAt(s.Monitors, c.X, c.Y);
@@ -430,37 +443,40 @@ internal sealed class DragController : IDisposable
         HWND hwnd = s.Hwnd;
         if (!PInvoke.IsWindow(hwnd)) return;
 
-        // 놓는 순간의 창 상태로 다시 본다(최대화 창 끌기 — MAG-01 [T]).
-        if (PInvoke.IsZoomed(hwnd) || PInvoke.IsIconic(hwnd))
-        {
-            Log.Info("drop: window is maximized/minimized — left as is");
-            return;
-        }
-
-        RectI frame = Win32Window.GetFrameBounds(hwnd);
         WindowFacts facts = s.Facts;
 
-        // 구역 표시 중이면 Tessella 가 우선이다(ZONE-01) — Windows 스냅이 함께 일어나도 구역에 놓는다.
-        if (s.ZonesOn && s.ZoneMonitor is not null && s.ZoneLayouts.Count > 0 && s.LayoutIndex >= 0)
+        // 구역 표시 중이면 Tessella 가 우선이다(ZONE-01) — Windows 스냅이 함께 일어나도 구역에 놓는다. 화면 위쪽 끝에 놓아 Windows 가
+        // 최대화했어도 원래 크기로 되돌린 뒤 구역에 맞춘다(2026-12-15 리뷰 — 처음 코드는 최대화 검사가 먼저라 Windows 가 이겼다).
+        if (s.ZonesOn && s.ZoneMonitor is not null && s.ZoneLayouts.Count > 0 && s.LayoutIndex >= 0 && !PInvoke.IsIconic(hwnd))
         {
             int zone = ZoneGeometry.ZoneAt(s.ZoneRects, d.CursorX, d.CursorY);
             if (zone >= 0)
             {
                 RectI target = s.ZoneRects[zone];
+                if (PInvoke.IsZoomed(hwnd)) PInvoke.ShowWindowAsync(hwnd, SHOW_WINDOW_CMD.SW_RESTORE);
                 Log.Info($"drop: zone {zone} of \"{s.ZoneLayouts[s.LayoutIndex].Name}\" → {target}");
-                Apply(hwnd, frame, target, resize: true);
+                Apply(hwnd, Win32Window.GetFrameBounds(hwnd), target, resize: true);
                 _host.OnPlacedInZone(facts, s.ZoneMonitor, s.ZoneLayouts[s.LayoutIndex].Name, zone);
                 return;
             }
             Log.Info("drop: zones on but cursor outside every zone — magnet");
         }
 
+        // 놓는 순간의 창 상태로 다시 본다(최대화 창 끌기 — MAG-01 [T]).
+        if (PInvoke.IsZoomed(hwnd) || PInvoke.IsIconic(hwnd))
+        {
+            Log.Info("drop: window is maximized/minimized — left as is");
+            return;
+        }
+        RectI frame = Win32Window.GetFrameBounds(hwnd);
+
         // Windows 가 스냅한 창은 건드리지 않는다(MAG-01). 놓은 뒤 Windows 가 창을 옮겼거나(끝 신호 뒤 변화) 스냅 상태면 물러난다.
         bool arranged = PInvoke.IsWindowArranged(hwnd);
         if (arranged || (frame != d.FrameAtEnd && SystemSnap.IsArrangingEnabled()))
         {
             Log.Info($"drop: Windows Snap arranged the window (arranged={arranged}) — left as is");
-            _host.OnDroppedOutsideZone(facts);
+            // 끌어서 Windows 스냅으로 놓은 것도 구역 밖에 놓은 것이다(MEM-01). 클릭만 한 스냅 창은 기억을 지우지 않는다.
+            if (frame != s.StartFrame) _host.OnDroppedOutsideZone(facts);
             return;
         }
 

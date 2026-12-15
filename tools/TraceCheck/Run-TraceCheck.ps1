@@ -117,8 +117,8 @@ function Compare-Snap($a, $b, [string]$title, [string]$file) {
 $etwDir = 'C:\TT'
 New-Item -ItemType Directory -Force -Path $etwDir | Out-Null
 function Start-Etw {
-    # Registry: SetValueKey 0x100, DeleteValueKey 0x200, CreateKey 0x1000, DeleteKey 0x4000, SetInformationKey 0x40, SetSecurityKey 0x4
-    & logman start TessellaReg -p Microsoft-Windows-Kernel-Registry 0x5344 0x4 -o "$etwDir\reg.etl" -ets -bs 1024 -nb 64 512 | Out-Null
+    # Registry: SetValueKey 0x100, DeleteValueKey 0x200, CreateKey 0x1000, OpenKey 0x2000 (key names), DeleteKey 0x4000, SetInformationKey 0x40, SetSecurityKey 0x4
+    & logman start TessellaReg -p Microsoft-Windows-Kernel-Registry 0x7344 0x4 -o "$etwDir\reg.etl" -ets -bs 1024 -nb 64 512 | Out-Null
     # File: FILENAME 0x10, CREATE 0x80, WRITE 0x200, DELETE_PATH 0x400, RENAME_SETLINK_PATH 0x800, CREATE_NEW_FILE 0x1000
     & logman start TessellaFile -p Microsoft-Windows-Kernel-File 0x1E90 0x4 -o "$etwDir\file.etl" -ets -bs 1024 -nb 64 512 | Out-Null
     Log "etw sessions: $((& logman query -ets 2>&1 | Select-String 'Tessella') -join ' ; ')"
@@ -165,15 +165,26 @@ function Report-Etw($pids) {
 
     $reg = Read-Events "$etwDir\reg.xml" $pids
     $regLines = New-Object System.Collections.Generic.List[string]
+    # KeyObject -> name from CreateKey/OpenKey (write events often carry an empty KeyName)
+    $keys = @{}
+    foreach ($e in $reg.Events) {
+        if ($e.Id -eq 1 -or $e.Id -eq 2) {
+            $d = $e.Data
+            $name = if ($d['BaseName']) { "$($d['BaseName'])\$($d['RelativeName'])" } else { $d['RelativeName'] }
+            if ($d['KeyObject']) { $keys[$d['KeyObject']] = $name }
+        }
+    }
     foreach ($e in $reg.Events) {
         $d = $e.Data
+        $kn = $d['KeyName']; if (-not $kn) { $kn = $keys[$d['KeyObject']] }; if (-not $kn) { $kn = "(key $($d['KeyObject']))" }
+        $who = $pidLabel[$e.Pid]
         switch ($e.Id) {
-            1 { if ($d['Disposition'] -eq '1' -or $d['Disposition'] -eq '0x1') { $regLines.Add("CreateKey(new) $($d['BaseName'])\$($d['RelativeName'])") } }
-            3 { $regLines.Add("DeleteKey $($d['KeyName'])") }
-            5 { $regLines.Add("SetValue $($d['KeyName']) :: $($d['ValueName'])") }
-            6 { $regLines.Add("DeleteValue $($d['KeyName']) :: $($d['ValueName'])") }
-            11 { $regLines.Add("SetInformationKey $($d['KeyName'])") }
-            15 { $regLines.Add("SetSecurityKey $($d['KeyName'])") }
+            1 { if ($d['Disposition'] -eq '1' -or $d['Disposition'] -eq '0x1') { $regLines.Add("[$who] CreateKey(new) $($keys[$d['KeyObject']])") } }
+            3 { $regLines.Add("[$who] DeleteKey $kn") }
+            5 { $regLines.Add("[$who] SetValue $kn :: $($d['ValueName'])") }
+            6 { $regLines.Add("[$who] DeleteValue $kn :: $($d['ValueName'])") }
+            11 { $regLines.Add("[$who] SetInformationKey $kn (class $($d['InfoClass']))") }
+            15 { $regLines.Add("[$who] SetSecurityKey $kn") }
         }
     }
     Log "  registry: $($reg.Total) events in trace, $($reg.Events.Count) from Tessella, $($regLines.Count) writes"
@@ -189,12 +200,12 @@ function Report-Etw($pids) {
         $d = $e.Data
         switch ($e.Id) {
             12 { if ($d['FileObject']) { $names[$d['FileObject']] = $d['FileName'] } }
-            30 { $fileLines.Add("CreateNew $($d['FileName'])"); if ($d['FileObject']) { $names[$d['FileObject']] = $d['FileName'] } }
+            30 { $fileLines.Add("[$($pidLabel[$e.Pid])] CreateNew $($d['FileName'])"); if ($d['FileObject']) { $names[$d['FileObject']] = $d['FileName'] } }
             10 { if ($d['FileKey']) { $names[$d['FileKey']] = $d['FileName'] } }
-            16 { $n = $names[$d['FileObject']]; if (-not $n) { $n = $names[$d['FileKey']] }; if (-not $n) { $n = "(object $($d['FileObject']))" }; $fileLines.Add("Write $n") }
-            26 { $fileLines.Add("Delete $($d['FilePath'])") }
-            27 { $fileLines.Add("Rename $($d['FilePath'])") }
-            19 { $fileLines.Add("Rename $($d['FileName'])") }
+            16 { $n = $names[$d['FileObject']]; if (-not $n) { $n = $names[$d['FileKey']] }; if (-not $n) { $n = "(object $($d['FileObject']))" }; $fileLines.Add("[$($pidLabel[$e.Pid])] Write $n") }
+            26 { $fileLines.Add("[$($pidLabel[$e.Pid])] Delete $($d['FilePath'])") }
+            27 { $fileLines.Add("[$($pidLabel[$e.Pid])] Rename $($d['FilePath'])") }
+            19 { $fileLines.Add("[$($pidLabel[$e.Pid])] Rename $($d['FileName'])") }
         }
     }
     Log "  file: $($file.Total) events in trace, $($file.Events.Count) from Tessella, $($fileLines.Count) writes"
@@ -203,7 +214,9 @@ function Report-Etw($pids) {
     foreach ($x in ($distinct | Select-Object -First 60)) { Log "    $x" }
 
     # Judgement: every write must be a Tessella_*.* file next to an exe (rule 2). Anything else is listed.
-    $bad = @($distinct | Where-Object { $_ -notmatch '\\Tessella_[^\\]*$' -and $_ -notmatch '\(object ' })
+    $bad = @($distinct | Where-Object { $_ -notmatch '\\Tessella_[^\\]*$' -and $_ -notmatch '\(object ' -and $_ -notmatch '^\[update\] .*CryptnetFlushCache' })
+    $cryptnet = @($distinct | Where-Object { $_ -match '^\[update\] .*CryptnetFlushCache' }).Count
+    Log "  CFG-09 (update check, opt-in since 2026-12-15) certificate cache writes: $cryptnet"
     $unknownObjects = @($distinct | Where-Object { $_ -match '\(object ' }).Count
     Log "  file writes outside Tessella_*.*: $($bad.Count)  (unresolved file objects: $unknownObjects)"
     foreach ($x in $bad) { Log "    !! $x" }
@@ -237,6 +250,12 @@ Start-Sleep -Seconds 10
 Send-Cmd $p.Id 11   # CFG-08 on -> scheduled task
 $taskName = "Tessella ($env:USERNAME)"
 Log "  task after CFG-08 on: $((& schtasks /query /tn $taskName 2>&1 | Select-Object -Last 1) -join ' ')"
+# restart: the startup check must find the task (present, same path) and leave it alone
+Close-Tessella $p
+$p = Start-Process 'C:\Tessella\Tessella.exe' -ArgumentList '--instance-tag', 'trace', '--no-dialogs' -PassThru
+Start-Sleep -Seconds 6
+Log "  after restart, CFG-08 log lines: $((Get-Content 'C:\Tessella\Tessella_log.txt' | Select-String 'CFG-08') -join ' / ')"
+Log "  task still there: $((& schtasks /query /tn $taskName 2>&1 | Select-Object -Last 1) -join ' ')"
 Send-Cmd $p.Id 10   # CFG-07 on
 Log "  snap after CFG-07 on: arranging=$([W]::Spi(0x82))"
 Send-Cmd $p.Id 2    # pause
@@ -293,10 +312,12 @@ $D = Get-Snap
 Compare-Snap $C $D 'snapshot positive control (expect HKCU key + LOCALAPPDATA file)' 'snap-positive.txt'
 
 $pids = New-Object 'System.Collections.Generic.HashSet[int]'
-foreach ($lf in @('C:\Tessella\Tessella_log.txt', "$etwDir\e2e\Tessella_log.txt", "$etwDir\e2eswap\Tessella_log.txt", 'C:\Tessella5\Tessella_log.txt')) {
-    if (Test-Path $lf) { foreach ($m in (Select-String -Path $lf -Pattern ' pid=(\d+) ')) { [void]$pids.Add([int]$m.Matches[0].Groups[1].Value) } }
+$pidLabel = @{}
+foreach ($pair in @(@('C:\Tessella\Tessella_log.txt', 'run1'), @("$etwDir\e2e\Tessella_log.txt", 'e2e'), @("$etwDir\e2eswap\Tessella_log.txt", 'swap'), @('C:\Tessella5\Tessella_log.txt', 'update'))) {
+    if (Test-Path $pair[0]) { foreach ($m in (Select-String -Path $pair[0] -Pattern ' pid=(\d+) ')) { $id = [int]$m.Matches[0].Groups[1].Value; [void]$pids.Add($id); $pidLabel[$id] = $pair[1] } }
 }
 $pids.Add($p.Id) | Out-Null  # read-only run has no log file
+$pidLabel[$p.Id] = 'readonly'
 Report-Etw $pids
 
 # Tessella logs (what Tessella decided - e.g. which launcher path it took)

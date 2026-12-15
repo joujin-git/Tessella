@@ -107,6 +107,24 @@ internal static unsafe class ProcessInfo
         }
     }
 
+    /// <summary>지금 로그온 세션의 식별자(토큰 AuthenticationId). 로그아웃하면 바뀐다(CFG-07 — 로그아웃으로 돌아간 변경 구분).</summary>
+    public static string CurrentLogonId()
+    {
+        HANDLE token;
+        if (!PInvoke.OpenProcessToken(PInvoke.GetCurrentProcess(), TOKEN_ACCESS_MASK.TOKEN_QUERY, &token)) return "";
+        try
+        {
+            TOKEN_STATISTICS stats;
+            uint needed;
+            if (!PInvoke.GetTokenInformation(token, TOKEN_INFORMATION_CLASS.TokenStatistics, &stats, (uint)sizeof(TOKEN_STATISTICS), &needed)) return "";
+            return $"{stats.AuthenticationId.HighPart:X}-{stats.AuthenticationId.LowPart:X}";
+        }
+        finally
+        {
+            PInvoke.CloseHandle(token);
+        }
+    }
+
     /// <summary>Tessella 가 관리자 권한(승격된 토큰)으로 도는가.</summary>
     public static bool IsSelfElevated
     {

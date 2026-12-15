@@ -12,6 +12,17 @@ namespace Tessella.App.SystemOptions;
 /// <summary>등록된 자동 실행 작업의 상태.</summary>
 internal sealed record TaskInfo(string Command, bool Enabled, string RunLevel);
 
+/// <summary>작업 조회 결과 — 조회 실패(모름)를 없음과 구분한다.</summary>
+internal enum TaskPresence
+{
+    Present,
+    Absent,
+    Unknown,
+}
+
+/// <summary>작업을 바꾸지 못한 이유. <see cref="Log"/> 는 로그용(영어·종료 코드), <see cref="Display"/> 는 메시지 상자용.</summary>
+internal sealed record TaskError(string Log, string Display, bool UacDeclined = false);
+
 /// <summary>
 /// 시작 시 자동 실행(CFG-08) — 작업 스케줄러 로그온 작업. KoEnVue 와 같은 방식(schtasks.exe + 작업 XML)이다.
 /// <list type="bullet">
@@ -74,14 +85,24 @@ internal static class AutostartTask
 
     public static string CurrentUserId() => $"{Environment.UserDomainName}\\{Environment.UserName}";
 
-    /// <summary>등록된 작업. 없거나 조회하지 못하면 null.</summary>
-    public static TaskInfo? Query()
+    /// <summary>
+    /// 등록된 작업을 조회한다. 「있음·없음·모름」을 나눈다 — 조회 실패(로그인 직후 바쁨·시간 초과)를 「사용자가 지움」으로 오판하면
+    /// 옵션이 꺼지거나 흔적 제거가 작업을 남긴 채 「없음」이라고 한다(2026-12-15 리뷰).
+    /// </summary>
+    public static (TaskPresence Presence, TaskInfo? Info) Query()
     {
         var r = Run($"/query /tn \"{TaskName}\" /xml ONE", QueryTimeoutMs);
-        if (!r.Completed || r.ExitCode != 0) return null;
-        return Parse(r.Stdout);
+        if (r.Completed && r.ExitCode == 0)
+        {
+            TaskInfo? info = Parse(r.Stdout);
+            return info is null ? (TaskPresence.Unknown, null) : (TaskPresence.Present, info);
+        }
+        // 이름 조회가 실패했다 — 이 사용자가 볼 수 있는 작업 목록에도 없을 때만 「없음」이다.
+        var list = Run("/query /fo CSV /nh", QueryTimeoutMs);
+        if (list.Completed && list.ExitCode == 0)
+            return list.Stdout.Contains($"\"\\{TaskName}\"", StringComparison.OrdinalIgnoreCase) ? (TaskPresence.Unknown, null) : (TaskPresence.Absent, null);
+        return (TaskPresence.Unknown, null);
     }
-
     /// <summary>schtasks /query /xml 출력에서 필요한 값만 꺼낸다. 순수 함수 — 단위 테스트 대상.</summary>
     public static TaskInfo? Parse(string xml)
     {
@@ -109,8 +130,8 @@ internal static class AutostartTask
         return e < 0 ? null : xml[s..e];
     }
 
-    /// <summary>작업을 등록(같은 이름이면 덮어쓰기)한다. 실패하면 오류 설명.</summary>
-    public static string? Register(string exeFolder, string exePath, bool highest)
+    /// <summary>작업을 등록(같은 이름이면 덮어쓰기)한다. 실패하면 오류.</summary>
+    public static TaskError? Register(string exeFolder, string exePath, bool highest)
     {
         string tmp = Path.Combine(exeFolder, "Tessella_task.xml.tmp");
         try
@@ -125,34 +146,33 @@ internal static class AutostartTask
             // 「가장 높은 권한」 작업은 관리자 권한으로만 만들 수 있다 — 아니면 UAC 를 한 번 띄운다.
             bool elevate = highest && !ProcessInfo.IsSelfElevated;
             var r = elevate ? RunElevated(args, CommandTimeoutMs) : Run(args, CommandTimeoutMs);
-            if (!r.Completed) return r.Error ?? "schtasks timed out";
-            if (r.ExitCode != 0) return $"schtasks exit {r.ExitCode}: {r.Stderr.Trim()}";
+            if (Failed(r) is { } error) return error;
             Log.Info($"autostart task registered (runLevel={(highest ? RunLevelHighest : RunLevelLeast)})");
             return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception or InvalidOperationException)
         {
-            return ex.Message;
+            return new TaskError(Describe(ex), ex.Message);
         }
         finally
         {
-            try { File.Delete(tmp); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn($"temp task file not removed: {ex.Message}"); }
+            try { File.Delete(tmp); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log.Warn($"temp task file not removed: {Describe(ex)}"); }
         }
     }
 
     /// <summary>작업을 지운다. 없으면 성공으로 본다. 일반 권한으로 못 지우면 UAC 를 한 번 띄운다.</summary>
-    public static string? Delete(out bool existed)
+    public static TaskError? Delete(out bool existed)
     {
         existed = false;
         try
         {
-            TaskInfo? info = Query();
-            if (info is null) return null;
-            existed = true;
+            var (presence, _) = Query();
+            if (presence == TaskPresence.Absent) return null;
             string args = $"/delete /tn \"{TaskName}\" /f";
             var r = Run(args, CommandTimeoutMs);
             if (r.Completed && r.ExitCode == 0)
             {
+                existed = true;
                 Log.Info("autostart task deleted");
                 return null;
             }
@@ -161,19 +181,32 @@ internal static class AutostartTask
                 r = RunElevated(args, CommandTimeoutMs);
                 if (r.Completed && r.ExitCode == 0)
                 {
+                    existed = true;
                     Log.Info("autostart task deleted (elevated)");
                     return null;
                 }
             }
-            return r.Error ?? $"schtasks exit {r.ExitCode}: {r.Stderr.Trim()}";
+            // 「모름」에서 지우기에 실패했다면 정말 없을 수도 있다 — 한 번 더 확인한다.
+            if (presence == TaskPresence.Unknown && Query().Presence == TaskPresence.Absent) return null;
+            return Failed(r) ?? new TaskError("schtasks delete failed", "schtasks");
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException)
         {
-            return ex.Message;
+            return new TaskError(Describe(ex), ex.Message);
         }
     }
 
-    private readonly record struct Result(bool Completed, int ExitCode, string Stdout, string Stderr, string? Error);
+    /// <summary>실패한 실행의 오류(성공이면 null). 로그에는 화면 언어로 된 Windows 문장 대신 종료 코드만 남긴다(로그는 영어).</summary>
+    private static TaskError? Failed(Result r)
+    {
+        if (r.UacDeclined) return new TaskError("UAC declined", "UAC", UacDeclined: true);
+        if (!r.Completed) return new TaskError(r.Error ?? "schtasks did not complete", r.Error ?? "schtasks");
+        if (r.ExitCode != 0) return new TaskError($"schtasks exit {r.ExitCode}", $"schtasks {r.ExitCode}: {r.Stderr.Trim()}");
+        return null;
+    }
+
+    private static string Describe(Exception ex) => ex is Win32Exception w ? $"{ex.GetType().Name} {w.NativeErrorCode}" : ex.GetType().Name;
+    private readonly record struct Result(bool Completed, int ExitCode, string Stdout, string Stderr, string? Error, bool UacDeclined = false);
 
     private static Result Run(string args, int timeoutMs)
     {
@@ -192,7 +225,7 @@ internal static class AutostartTask
             Task<string> o = so.ReadToEndAsync(), e = se.ReadToEndAsync();
             if (!p.WaitForExit(timeoutMs))
             {
-                try { p.Kill(); } catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { Log.Debug($"schtasks kill: {ex.Message}"); }
+                try { p.Kill(); } catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { Log.Debug($"schtasks kill: {Describe(ex)}"); }
                 return new Result(false, -1, "", "", "schtasks timed out");
             }
             Task.WaitAll([o, e], 1000);
@@ -200,7 +233,7 @@ internal static class AutostartTask
         }
         catch (Win32Exception ex)
         {
-            return new Result(false, -1, "", "", ex.Message);
+            return new Result(false, -1, "", "", Describe(ex));
         }
     }
 
@@ -223,11 +256,11 @@ internal static class AutostartTask
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
             Log.Info("UAC declined for schtasks");
-            return new Result(false, -1, "", "", "UAC declined");
+            return new Result(false, -1, "", "", "UAC declined", UacDeclined: true);
         }
         catch (Win32Exception ex)
         {
-            return new Result(false, -1, "", "", ex.Message);
+            return new Result(false, -1, "", "", Describe(ex));
         }
     }
 }

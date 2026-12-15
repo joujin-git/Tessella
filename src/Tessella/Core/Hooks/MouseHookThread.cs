@@ -42,6 +42,10 @@ internal sealed unsafe class MouseHookThread : IDisposable
     private static volatile int _swallowing;
     private static volatile RectI[] _swallowAreas = [];
     private static volatile int _uninstallRequested;
+    private static long _swallowStartedTick;
+
+    /// <summary>끌기가 끝난 뒤 삼킨 보조 버튼의 뗌을 이만큼 기다려도 오지 않으면 포기하고 훅을 푼다.</summary>
+    private const long GiveUpSwallowMs = 30_000;
     private static HHOOK _hook;
     private static uint _hookThreadId;
     private static HWND _notifyWindow;
@@ -50,6 +54,13 @@ internal sealed unsafe class MouseHookThread : IDisposable
     private readonly Thread _thread;
     private readonly ManualResetEventSlim _ready = new();
     private long _installRequestedAt;
+    private uint _originTick;
+
+    /// <summary>
+    /// 감시 타이머 번호. 창 없이 거는 타이머는 Windows 가 번호를 새로 정한다(SetTimer 문서 — 넘긴 번호는 무시) — 그래서 돌려받은 값을 써야
+    /// WM_TIMER 를 알아보고 KillTimer 로 지울 수 있다(2026-12-15 리뷰: 처음 코드는 1 을 썼다가 감시가 돌지 않고 끌 때마다 타이머가 쌓였다).
+    /// </summary>
+    private nuint _watchdogTimer;
 
     /// <summary>훅이 지금 걸려 있는가.</summary>
     public static bool IsInstalled => !_hook.IsNull;
@@ -75,14 +86,19 @@ internal sealed unsafe class MouseHookThread : IDisposable
     /// </summary>
     /// <param name="swallowSecondary">보조 버튼을 삼킬 수 있는 끌기인가(구역 대상 창을 옮기는 중 — ZONE-01).</param>
     /// <param name="swallowAreas">보조 버튼을 삼킬 화면 영역(레이아웃이 있는 모니터). 그 밖에서는 그대로 전달한다.</param>
-    public void Install(bool swallowSecondary, RectI[] swallowAreas)
+    /// <param name="originTick">끌기 시작 WinEvent 의 시각(GetTickCount 밀리초) — 신호부터 훅이 걸릴 때까지의 틈을 로그에 남긴다.</param>
+    public void Install(bool swallowSecondary, RectI[] swallowAreas, uint originTick)
     {
         _swallowAreas = swallowAreas;
         _swallowEnabled = swallowSecondary ? 1 : 0;
         _uninstallRequested = 0;
         _installRequestedAt = Stopwatch.GetTimestamp();
+        _originTick = originTick;
         PInvoke.PostThreadMessage(_hookThreadId, WmInstall, 0, 0);
     }
+
+    /// <summary>삼킬지 여부만 바꾼다(끌기가 크기 조절로 판명됐을 때 — 그 뒤 오른쪽 버튼은 앱에 그대로 보낸다).</summary>
+    public static void SetSwallow(bool swallowSecondary) => _swallowEnabled = swallowSecondary ? 1 : 0;
 
     /// <summary>훅을 풀어 달라고 한다. 삼키던 보조 버튼이 아직 눌려 있으면 뗌을 삼킨 뒤에 푼다.</summary>
     public void RequestUninstall()
@@ -115,7 +131,7 @@ internal sealed unsafe class MouseHookThread : IDisposable
                 case WmUninstall:
                     TryUninstallCore();
                     break;
-                case PInvoke.WM_TIMER when msg.wParam == WatchdogTimerId:
+                case PInvoke.WM_TIMER when _watchdogTimer != 0 && msg.wParam == _watchdogTimer:
                     Watchdog();
                     break;
                 case WmQuit:
@@ -137,9 +153,11 @@ internal sealed unsafe class MouseHookThread : IDisposable
                 return;
             }
             double ms = Stopwatch.GetElapsedTime(_installRequestedAt).TotalMilliseconds;
-            Log.Debug($"mouse hook installed ({ms:F1} ms after request)");
+            // 끌기 시작 신호(WinEvent 시각)부터 훅이 걸릴 때까지 — 그 사이 누른 오른쪽 버튼은 놓친다(docs/portable-design.md 3절).
+            long sinceEvent = _originTick != 0 ? unchecked((uint)Environment.TickCount - _originTick) : -1;
             // 끌기 끝 신호를 못 받는 경우와 삼키던 버튼의 뗌을 놓친 경우에 대비한 감시(docs/portable-design.md 3절).
-            PInvoke.SetTimer(HWND.Null, WatchdogTimerId, 100, null);
+            _watchdogTimer = PInvoke.SetTimer(HWND.Null, 0, 100, null);
+            Log.Debug($"mouse hook installed ({ms:F1} ms after request, {sinceEvent} ms after the drag-start event; watchdog timer {_watchdogTimer})");
         }
     }
 
@@ -153,7 +171,12 @@ internal sealed unsafe class MouseHookThread : IDisposable
     private void UninstallCore()
     {
         if (_hook.IsNull) return;
-        PInvoke.KillTimer(HWND.Null, WatchdogTimerId);
+        if (_watchdogTimer != 0)
+        {
+            bool killed = PInvoke.KillTimer(HWND.Null, _watchdogTimer);
+            Log.Debug($"watchdog timer {_watchdogTimer} {(killed ? "killed" : "kill failed")}");
+            _watchdogTimer = 0;
+        }
         PInvoke.UnhookWindowsHookEx(_hook);
         _hook = default;
         _swallowing = 0;
@@ -162,11 +185,12 @@ internal sealed unsafe class MouseHookThread : IDisposable
 
     private void Watchdog()
     {
-        // 삼키고 있는데 보조 버튼이 실제로는 떼어져 있다 — 뗌을 놓쳤다(화면 잠금 등). 더 기다리지 않는다.
-        if (_swallowing != 0 && !Buttons.IsSecondaryDown())
+        // 삼킨 보조 버튼의 뗌을 끌기가 끝난 뒤에도 오래 못 받았다 — 놓친 것으로 보고 훅을 푼다(화면 잠금·UAC 화면 등).
+        // GetAsyncKeyState 로 버튼 상태를 볼 수 없다: 훅이 삼킨 누름은 Windows 버튼 상태에도 반영되지 않아 늘 「떼어짐」으로 보인다(2026-12-15 E2E).
+        if (_swallowing != 0 && _uninstallRequested != 0 && Environment.TickCount64 - Interlocked.Read(ref _swallowStartedTick) > GiveUpSwallowMs)
         {
             _swallowing = 0;
-            Log.Debug("mouse hook: secondary release was missed; stop swallowing");
+            Log.Debug("mouse hook: secondary release did not arrive; stop swallowing");
         }
         if (_uninstallRequested != 0) TryUninstallCore();
     }
@@ -174,7 +198,21 @@ internal sealed unsafe class MouseHookThread : IDisposable
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static LRESULT Callback(int code, WPARAM wParam, LPARAM lParam)
     {
-        if (code >= 0)
+        // 네이티브 콜백 경계 — 예외가 새면 프로세스가 끝난다. 판단 몇 개와 큐 넣기만 하고 바로 돌아간다.
+        try
+        {
+            if (code >= 0 && Decide(wParam, lParam)) return (LRESULT)1;
+        }
+        catch (Exception)
+        {
+            // 로그도 쓰지 않는다(파일 잠금을 기다리면 콜백이 늦어진다). 삼키지 않고 넘긴다.
+        }
+        return PInvoke.CallNextHookEx(HHOOK.Null, code, wParam, lParam);
+    }
+
+    /// <summary>이 메시지를 삼킬지.</summary>
+    private static bool Decide(WPARAM wParam, LPARAM lParam)
+    {
         {
             uint msg = (uint)wParam.Value;
             var info = (MSLLHOOKSTRUCT*)lParam.Value;
@@ -182,27 +220,30 @@ internal sealed unsafe class MouseHookThread : IDisposable
             // (GetAsyncKeyState 는 반대로 물리 버튼 기준이다 — Buttons. 2026-12-15 Sandbox 버튼 바꿈 실험으로 확인)
             bool secondaryDown = msg == PInvoke.WM_RBUTTONDOWN;
             bool secondaryUp = msg == PInvoke.WM_RBUTTONUP;
-            bool primaryUp = msg == PInvoke.WM_LBUTTONUP;
 
+            // 삼키던 누름의 뗌을 놓친 채 끌기가 끝났는데 새 누름이 왔다 — 이 누름과 뗌은 앱에 그대로 보낸다.
+            if (secondaryDown && _swallowing != 0 && _swallowEnabled == 0)
+            {
+                _swallowing = 0;
+                if (_uninstallRequested != 0) PInvoke.PostThreadMessage(_hookThreadId, WmUninstall, 0, 0);
+                return false;
+            }
             if (secondaryDown && _swallowEnabled != 0 && InAreas(info->pt.X, info->pt.Y))
             {
                 _swallowing = 1;
+                Interlocked.Exchange(ref _swallowStartedTick, Environment.TickCount64);
                 Post(MouseHookEventKind.SecondaryDown, info->pt.X, info->pt.Y);
-                return (LRESULT)1;
+                return true;
             }
             if (secondaryUp && _swallowing != 0)
             {
                 _swallowing = 0;
                 Post(MouseHookEventKind.SecondaryUp, info->pt.X, info->pt.Y);
                 if (_uninstallRequested != 0) PInvoke.PostThreadMessage(_hookThreadId, WmUninstall, 0, 0);
-                return (LRESULT)1;
-            }
-            if (primaryUp)
-            {
-                Post(MouseHookEventKind.PrimaryUp, info->pt.X, info->pt.Y);
+                return true;
             }
         }
-        return PInvoke.CallNextHookEx(HHOOK.Null, code, wParam, lParam);
+        return false;
     }
 
     private static bool InAreas(int x, int y)

@@ -120,7 +120,7 @@ internal static class Program
         }
         catch (Win32Exception ex)
         {
-            Log.Warn($"relaunch as administrator failed: {ex.Message}");
+            Log.Warn($"relaunch as administrator failed: Win32 error {ex.NativeErrorCode}");
             return RelaunchResult.Declined;
         }
     }

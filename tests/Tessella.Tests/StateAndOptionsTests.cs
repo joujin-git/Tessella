@@ -195,3 +195,34 @@ public sealed class StateAndOptionsTests : IDisposable
     [Fact]
     public void App_version_has_four_parts() => Assert.Matches(@"^\d+\.\d+\.\d+\.\d+$", AppVersion.Current);
 }
+
+/// <summary>상태 파일 — 같은 폴더를 두 사용자가 동시에 써도 서로의 PC 기록을 지우지 않는다(2026-12-15 리뷰).</summary>
+public sealed class StateMergeTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "TessellaTests_" + Guid.NewGuid().ToString("N"));
+
+    public StateMergeTests() => Directory.CreateDirectory(_dir);
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_dir, recursive: true); } catch (IOException) { }
+    }
+
+    [Fact]
+    public void Concurrent_users_keep_each_others_records()
+    {
+        var files = new Tessella.Core.Files.AppFiles(_dir);
+        var userA = new Tessella.App.State.StateStore(files, "aaaa");
+        var userB = new Tessella.App.State.StateStore(files, "bbbb"); // 둘 다 빈 파일에서 시작
+        userA.ThisMachine.DisableWindowSnap = true;
+        userA.ThisMachine.SnapChanged = true;
+        userA.ThisMachine.SnapPrevious = 1;
+        Assert.True(userA.Save());
+        userB.ThisMachine.Autostart = true;
+        Assert.True(userB.Save()); // B 는 A 의 기록을 모른 채 저장한다
+
+        var check = new Tessella.App.State.StateStore(files, "cccc");
+        Assert.Contains(check.State.Machines, m => m.Id == "aaaa" && m.SnapPrevious == 1);
+        Assert.Contains(check.State.Machines, m => m.Id == "bbbb" && m.Autostart);
+    }
+}

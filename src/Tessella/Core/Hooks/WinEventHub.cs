@@ -12,7 +12,8 @@ namespace Tessella.Core.Hooks;
 /// <summary>WinEvent 를 받는 쪽(App). 모두 메인 스레드에서 불린다.</summary>
 internal interface IWinEventSink
 {
-    void OnMoveSizeStart(HWND hwnd);
+    /// <param name="eventTime">이벤트가 생긴 시각(GetTickCount 밀리초).</param>
+    void OnMoveSizeStart(HWND hwnd, uint eventTime);
     void OnMoveSizeEnd(HWND hwnd);
     void OnWindowCreated(HWND hwnd);
     void OnWindowShown(HWND hwnd);
@@ -75,7 +76,7 @@ internal static unsafe class WinEventHub
         {
             switch (evt)
             {
-                case EventSystemMoveSizeStart: sink.OnMoveSizeStart(hwnd); break;
+                case EventSystemMoveSizeStart: sink.OnMoveSizeStart(hwnd, time); break;
                 case EventSystemMoveSizeEnd: sink.OnMoveSizeEnd(hwnd); break;
                 case EventObjectCreate: sink.OnWindowCreated(hwnd); break;
                 case EventObjectShow: sink.OnWindowShown(hwnd); break;

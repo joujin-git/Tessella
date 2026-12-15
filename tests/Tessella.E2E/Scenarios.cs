@@ -241,7 +241,50 @@ internal static class Scenarios
             c.Forget(a);
             return r;
         }),
-        new("ZONE-01 fixed-size window is not a zone target", c =>
+        new("ZONE-01 safety net: release missed, next right-click reaches the app", c =>
+        {
+            // 실패 상태 만들기: 삼킨 오른쪽 누름의 뗌을 보내지 않은 채 끌기를 끝낸다(화면 잠금 등으로 뗌을 놓친 것과 같다).
+            var a = c.Window(Rect.Xywh(c.Wa.Left + 900, c.Wa.Top + 300, 600, 400));
+            c.Ui.Activate(a);
+            var (x, y) = c.Caption(a);
+            Input.Drag(x, y, x - 200, y + 50, release: false);
+            Input.RightDown();          // 삼켜진다(구역 켬)
+            Thread.Sleep(120);
+            Input.LeftUp();             // 끌기 끝 — 오른쪽 뗌은 보내지 않는다
+            Thread.Sleep(Ctx.SettleMs);
+            var counts = TestUi.CountsOf(a);
+            counts.Reset();
+            var f = c.F(a);
+            Input.MoveTo(f.Left + f.Width / 2, f.Top + f.Height / 2);
+            Thread.Sleep(80);
+            Input.RightDown();          // 새 누름 — 놓친 뗌으로 보고 앱에 그대로 보내야 한다
+            Thread.Sleep(60);
+            Input.RightUp();
+            Thread.Sleep(500);
+            Input.Press(0x1B);          // 앱 메뉴가 떴으면 닫기
+            bool hookGone = c.LogCount("mouse hook installed") == c.LogCount("mouse hook removed");
+            c.Forget(a);
+            return (counts.RButtonDown > 0 && counts.RButtonUp > 0 && hookGone, $"app got {counts} hookRemoved={hookGone}");
+        }),
+        new("ZONE-01 safety net: release never arrives, hook gives up after 30 s", c =>
+        {
+            var a = c.Window(Rect.Xywh(c.Wa.Left + 900, c.Wa.Top + 300, 600, 400));
+            c.Ui.Activate(a);
+            var (x, y) = c.Caption(a);
+            int before = c.LogCount("secondary release did not arrive");
+            Input.Drag(x, y, x - 200, y + 50, release: false);
+            Input.RightDown();
+            Thread.Sleep(120);
+            Input.LeftUp();
+            Thread.Sleep(31_500);       // 30초 포기 + 감시 주기
+            int after = c.LogCount("secondary release did not arrive");
+            bool hookGone = c.LogCount("mouse hook installed") == c.LogCount("mouse hook removed");
+            Input.RightUp();            // 물리 상태 정리
+            Thread.Sleep(300);
+            Input.Press(0x1B);
+            c.Forget(a);
+            return (after > before && hookGone, $"gaveUp={after - before} hookRemoved={hookGone}");
+        }),        new("ZONE-01 fixed-size window is not a zone target", c =>
         {
             var a = c.Window(Rect.Xywh(c.Wa.Left + 900, c.Wa.Top + 300, 500, 300), TestWindowKind.Fixed);
             var start = c.F(a);
@@ -385,7 +428,41 @@ internal static class Scenarios
             c.Forget(a);
             return r;
         }),
-        new("MAG-01 maximized window dragged down is handled on drop", c =>
+        new("ZONE-01 zones win over Windows maximize at the top edge", c =>
+        {
+            if (!SnapOn()) return (true, "skipped — Windows edge snap is off on this PC");
+            var a = c.Window(Rect.Xywh(c.Wa.Left + 900, c.Wa.Top + 300, 600, 400));
+            c.Ui.Activate(a);
+            Thread.Sleep(80);
+            var (x, y) = c.Caption(a);
+            int tx = c.Wa.Left + c.Wa.Width / 4;
+            Input.Drag(x, y, tx, c.Primary.Bounds.Top + 200, steps: 20, release: false);
+            Input.RightClick(); // 구역 켬(2 columns)
+            Thread.Sleep(120);
+            for (int i = 0; i <= 10; i++) { Input.MoveTo(tx, c.Primary.Bounds.Top + 200 - i * 20); Thread.Sleep(10); }
+            for (int i = 0; i < 10; i++) { Input.MoveTo(tx, c.Primary.Bounds.Top + (i % 2)); Thread.Sleep(80); }
+            Input.LeftUp();
+            Thread.Sleep(1300);
+            Input.Press(0x1B);
+            bool zoomed = PInvoke.IsZoomed(a);
+            var r = Ctx.All((!zoomed, $"maximized={zoomed}"), Ctx.Expect(c.F(a), Ctx.Zone(c.Wa, 0, 0, 0.5, 1), "zone "));
+            c.Forget(a);
+            return r;
+        }),
+        new("CFG-05 broken settings at start are reported", c =>
+        {
+            Program.StopQuiet();
+            Program.WriteConfig("""{ "logLevel": "debug", "updateCheckEnabled": false, "snapDistance": """);
+            int before = c.LogCount("message box shown (Warning)");
+            Program.StartTessella();
+            Thread.Sleep(500);
+            int after = c.LogCount("message box shown (Warning)");
+            bool errorLogged = Program.ReadLog().Contains("settings file has errors; keeping defaults");
+            Program.StopQuiet();
+            Program.WriteConfig("""{ "logLevel": "debug", "updateCheckEnabled": false }""");
+            Program.StartTessella();
+            return (after > before && errorLogged, $"messageBox={after - before} errorLogged={errorLogged}");
+        }),        new("MAG-01 maximized window dragged down is handled on drop", c =>
         {
             var a = c.Window(Rect.Xywh(c.Wa.Left + 800, c.Wa.Top + 300, 600, 400));
             c.Ui.Invoke(() => PInvoke.ShowWindow(a, SHOW_WINDOW_CMD.SW_MAXIMIZE));
@@ -485,7 +562,10 @@ internal static class Scenarios
         {
             Program.Command(10);
             bool off = !Experiments.GetArranging();
+            int doneBefore = c.LogCount("CFG-10: cleanup done");
             Program.Command(21);
+            // 흔적 제거는 schtasks 를 두 번까지 부른다(작업 조회) — 끝났다는 로그를 기다린다.
+            for (int i = 0; i < 50 && c.LogCount("CFG-10: cleanup done") == doneBefore; i++) Thread.Sleep(100);
             bool on = Experiments.GetArranging();
             bool cleared = !Program.ReadState().Contains("\"disableWindowSnap\": true");
             return (off && on && cleared, $"off={off} restored={on} recordCleared={cleared}");

@@ -132,6 +132,7 @@ GetTokenInformation
 TOKEN_MANDATORY_LABEL
 TOKEN_ELEVATION
 TOKEN_USER
+TOKEN_STATISTICS
 GetSidSubAuthority
 GetSidSubAuthorityCount
 ConvertSidToStringSid
@@ -186,3 +187,4 @@ WinHttpReadData
 WinHttpCloseHandle
 WinHttpSetTimeouts
 WINHTTP_*
+ShowWindowAsync

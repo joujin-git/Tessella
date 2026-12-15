@@ -35,6 +35,12 @@ internal sealed class MachineRecord
     /// <summary>바꾸기 전 Windows 창 맞춤 값(1 켬, 0 끔).</summary>
     public int? SnapPrevious { get; set; }
 
+    /// <summary>
+    /// 바꿀 때의 로그온 세션 식별자(토큰의 AuthenticationId). 다시 실행했을 때 꺼 둔 스냅이 켜져 있으면, 같은 로그온이면 사용자가 켠 것이고
+    /// 다른 로그온이면 저장하지 않는 변경이 로그아웃으로 저절로 돌아간 것이다(2026-12-15 리뷰). 로그온마다 바뀌는 수라 사람·PC 를 가리키지 않는다.
+    /// </summary>
+    public string? SnapLogon { get; set; }
+
     /// <summary>바꿀 때 영구 저장(레지스트리)까지 했는가. 저장하지 않는 변경이면 로그아웃하면 저절로 돌아간다.</summary>
     public bool SnapPersisted { get; set; }
 
@@ -101,20 +107,27 @@ internal sealed class StateStore
 
     private AppState Load()
     {
+        AppState? s = ReadFile();
+        if (s is null && File.Exists(_files.StatePath)) Log.Warn("state file unreadable, starting empty");
+        return s ?? new AppState();
+    }
+
+    private AppState? ReadFile()
+    {
         try
         {
-            if (!File.Exists(_files.StatePath)) return new AppState();
+            if (!File.Exists(_files.StatePath)) return null;
             string json = File.ReadAllText(_files.StatePath);
             AppState? s = JsonSerializer.Deserialize(json, StateJsonContext.Default.AppState);
-            if (s is null) return new AppState();
+            if (s is null) return null;
             s.Machines ??= [];
             s.ZoneMemory = new Dictionary<string, ZoneMemoryEntry>(s.ZoneMemory ?? [], StringComparer.OrdinalIgnoreCase);
             return s;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
-            Log.Warn($"state file unreadable, starting empty: {ex.Message}");
-            return new AppState();
+            Log.Debug($"state file read failed: {ex.GetType().Name}");
+            return null;
         }
     }
 
@@ -126,13 +139,21 @@ internal sealed class StateStore
         State.Machines.RemoveAll(m => m.IsEmpty);
         try
         {
+            // 같은 폴더를 같은 PC 의 다른 사용자가 동시에 쓰면(빠른 사용자 전환 — 단일 실행 잠금은 로그온 세션마다 따로다) 서로의 기록을
+            // 덮어쓴다. 저장 직전에 파일을 다시 읽어 다른 PC·사용자 기록은 파일 쪽을 지킨다(2026-12-15 리뷰). 구역 기억은 이쪽 것을 쓴다.
+            AppState? onDisk = ReadFile();
+            if (onDisk is not null)
+            {
+                var mine = State.Machines.Where(m => m.Id == MachineId).ToList();
+                State.Machines = [.. onDisk.Machines.Where(m => m.Id != MachineId && !m.IsEmpty), .. mine];
+            }
             string json = JsonSerializer.Serialize(State, StateJsonContext.Default.AppState);
             AppFiles.WriteAtomic(_files.StatePath, json);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Log.Warn($"state file write failed: {ex.Message}");
+            Log.Warn($"state file write failed: {ex.GetType().Name}");
             return false;
         }
     }

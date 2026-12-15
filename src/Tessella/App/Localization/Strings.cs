@@ -60,6 +60,7 @@ internal static class Strings
     public static string TipReadOnly => T("읽기 전용 폴더 — 설정·기억을 저장하지 않음", "Read-only folder — nothing is saved");
     public static string TipAdminWindow => T("관리자 권한 창은 옮길 수 없음 — 「관리자 권한으로 실행」을 켜세요", "Can't move administrator windows — turn on \"Run as administrator\"");
     public static string TipConfigError => T("설정 파일 오류 — 이전 설정으로 동작 중", "Settings file error — using previous settings");
+    public static string TipTaskUacDeclined => T("관리자 권한 확인이 취소되어 자동 실행 작업을 바꾸지 못함", "Administrator approval was declined — the sign-in task was not changed");
     public static string TipUacDeclined => T("관리자 권한 실행이 취소됨 — 일반 권한으로 동작 중", "Elevation was declined — running without administrator rights");
     public static string TipNotice(string notice) => $"Tessella\n{notice}";
 
@@ -68,8 +69,8 @@ internal static class Strings
     public static string AlreadyRunning => T("Tessella 가 이미 실행 중입니다. 작업 표시줄 오른쪽 아이콘 영역에서 찾을 수 있습니다.",
         "Tessella is already running. Look for its icon in the notification area.");
     public static string ReadOnlyFolder(string folder) => T(
-        $"이 폴더에 쓸 수 없어서 읽기 전용으로 실행합니다.\n\n- 설정 파일을 만들거나 바꾸지 않습니다(기본 설정으로 동작).\n- 앱별 구역 기억은 실행하는 동안에만 남습니다.\n- 시스템 옵션(스냅 끄기·자동 실행·관리자 권한)은 켤 수 없습니다.\n\n폴더: {folder}",
-        $"This folder is not writable, so Tessella runs in read-only mode.\n\n- The settings file is not created or changed (defaults are used).\n- Remembered zones last only while Tessella runs.\n- System options (Windows Snap, start at sign-in, administrator) can't be turned on.\n\nFolder: {folder}");
+        $"이 폴더에 쓸 수 없어서 읽기 전용으로 실행합니다.\n\n- 설정 파일을 만들거나 바꾸지 않습니다(있으면 읽기만 하고, 없으면 기본 설정으로 동작).\n- 앱별 구역 기억은 실행하는 동안에만 남습니다.\n- 시스템 옵션(스냅 끄기·자동 실행·관리자 권한)은 켤 수 없습니다.\n\n폴더: {folder}",
+        $"This folder is not writable, so Tessella runs in read-only mode.\n\n- The settings file is not created or changed (an existing one is read; otherwise defaults are used).\n- Remembered zones last only while Tessella runs.\n- System options (Windows Snap, start at sign-in, administrator) can't be turned on.\n\nFolder: {folder}");
     public static string ConfigErrorKeepPrevious(string details, string path) => T(
         $"설정 파일에 문제가 있어 이전 설정으로 계속 동작합니다. 파일은 그대로 두었습니다.\n\n{details}\n\n파일: {path}",
         $"The settings file has a problem, so Tessella keeps using the previous settings. The file was not changed.\n\n{details}\n\nFile: {path}");

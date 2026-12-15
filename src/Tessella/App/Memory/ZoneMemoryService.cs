@@ -31,6 +31,7 @@ internal sealed unsafe class ZoneMemoryService
     private const uint PendingTickMs = 50;
     private const double PlaceDelayMs = 150;
     private const double CreatedTtlMs = 60_000;
+    private const double CloakedWaitMs = 3000;
 
     private readonly StateStore _state;
     private readonly Func<Settings> _settings;
@@ -114,28 +115,40 @@ internal sealed unsafe class ZoneMemoryService
             var (hwnd, shownAt) = _pending[i];
             if (Stopwatch.GetElapsedTime(shownAt).TotalMilliseconds < PlaceDelayMs) continue;
             _pending.RemoveAt(i);
-            TryPlace(hwnd);
+            // 스토어 앱 창은 보인 뒤 한동안 가려져(cloaked) 있다가 드러난다 — 드러날 때까지 잠깐 더 기다린다(2026-12-15 리뷰).
+            if (TryPlace(hwnd) == PlaceResult.Retry && Stopwatch.GetElapsedTime(shownAt).TotalMilliseconds < CloakedWaitMs)
+                _pending.Add((hwnd, shownAt));
         }
         if (_pending.Count == 0) _stopTimer(TimerPending);
     }
 
-    private void TryPlace(HWND hwnd)
+    private enum PlaceResult
     {
-        if (!PInvoke.IsWindow(hwnd) || _paused()) return;
+        Done,
+        Retry,
+    }
+
+    private PlaceResult TryPlace(HWND hwnd)
+    {
+        if (!PInvoke.IsWindow(hwnd) || _paused()) return PlaceResult.Done;
         Settings s = _settings();
         WindowFacts f = WindowFactsReader.Read(hwnd);
-        if (!f.Visible || f.Minimized || f.Maximized) return; // 최대화로 열린 창은 그대로(MEM-01 12-15 결정)
-        if (!WindowRules.IsZoneTarget(f, s.Excluded)) return;
-        if (!Memory.TryGetValue(f.AppKey, out var entry)) return;
+        if (f.Cloaked && f.Visible) return PlaceResult.Retry;
+        if (!f.Visible || f.Minimized || f.Maximized) return PlaceResult.Done; // 최대화로 열린 창은 그대로(MEM-01 12-15 결정)
+        // 다른 창에 딸린 창(속성 창·보조 창)은 앱의 새 창이 아니다 — 끌기와 달리 「Windows 끌기 신호」라는 근거가 없어 더 좁게 본다 [T].
+        if (f.HasOwner) return PlaceResult.Done;
+        if (!WindowRules.IsZoneTarget(f, s.Excluded)) return PlaceResult.Done;
+        if (!Memory.TryGetValue(f.AppKey, out var entry)) return PlaceResult.Done;
 
         RectI? target = Resolve(entry, s, MonitorReader.ReadAll());
         if (target is null)
         {
             Log.Debug($"zone memory: {f.AppKey} remembered zone is not available now — skipped");
-            return;
+            return PlaceResult.Done;
         }
         Log.Info($"zone memory: new {f.Describe()} → {target}");
         _place(hwnd, target.Value);
+        return PlaceResult.Done;
     }
 
     /// <summary>기억한 모니터·레이아웃·구역이 지금 있으면 그 구역 사각형. 없으면 null(앱이 정한 위치 그대로 — MEM-01 보완 규칙). 순수 함수 — 단위 테스트 대상.</summary>

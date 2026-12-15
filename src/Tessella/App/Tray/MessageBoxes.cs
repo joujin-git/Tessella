@@ -25,7 +25,8 @@ internal static class MessageBoxes
 
     public static void ShowAsync(string text, Kind kind)
     {
-        Log.Info($"message box ({kind}): {text.Replace('\n', ' ')}");
+        // 내용은 화면 언어라 로그에 적지 않는다(로그는 영어 — 부르는 쪽이 영어로 따로 남긴다).
+        Log.Info($"message box shown ({kind})");
         if (Suppressed) return;
         var t = new Thread(() => Show(text, kind)) { IsBackground = true, Name = "Tessella.MessageBox" };
         t.SetApartmentState(ApartmentState.STA);

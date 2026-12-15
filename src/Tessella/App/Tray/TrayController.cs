@@ -48,6 +48,7 @@ internal sealed unsafe class TrayController : IDisposable
     private readonly TrayIconImages _images = new();
     private readonly UpdateChecker _update = new();
     private Func<string>? _notice;
+    private bool _busy;
     private bool _badge;
     private int _addRetries;
 
@@ -125,7 +126,9 @@ internal sealed unsafe class TrayController : IDisposable
     {
         // NOTIFYICON_VERSION_4: lParam 아래 16비트가 이벤트, wParam 이 커서 위치.
         uint evt = (uint)(lParam.Value & 0xFFFF);
-        if (evt is PInvoke.WM_CONTEXTMENU or PInvoke.WM_LBUTTONUP or NinSelect or NinKeySelect)
+        // VERSION_4 에서 왼쪽 클릭은 WM_LBUTTONUP 뒤에 NIN_SELECT 도 보낸다 — 둘 다 받으면 메뉴가 두 번(겹쳐) 열린다(2026-12-15 리뷰).
+        if (_busy) return; // 메뉴·확인 상자가 떠 있는 동안 다시 열지 않는다(모달 중 재진입 — KoEnVue 교훈)
+        if (evt is PInvoke.WM_CONTEXTMENU or NinSelect or NinKeySelect)
         {
             int x = (short)(wParam.Value & 0xFFFF);
             int y = (short)((wParam.Value >> 16) & 0xFFFF);
@@ -163,15 +166,26 @@ internal sealed unsafe class TrayController : IDisposable
 
             // 트레이 메뉴 관례: 메뉴 밖을 누르면 닫히게 먼저 전경으로, 끝나면 빈 메시지.
             PInvoke.SetForegroundWindow(_owner);
-            uint cmd = (uint)PInvoke.TrackPopupMenuEx(menu,
-                TpmReturnCmd | TpmNoNotify | TpmRightButton | TpmBottomAlign,
-                x, y, _owner, null).Value;
+            uint cmd;
+            _busy = true; // 메뉴가 떠 있는 동안 트레이를 다시 눌러도 메뉴를 겹쳐 열지 않는다
+            try
+            {
+                cmd = (uint)PInvoke.TrackPopupMenuEx(menu,
+                    TpmReturnCmd | TpmNoNotify | TpmRightButton | TpmBottomAlign,
+                    x, y, _owner, null).Value;
+            }
+            finally
+            {
+                _busy = false;
+            }
             PInvoke.PostMessage(_owner, PInvoke.WM_NULL, 0, 0);
+            PInvoke.DestroyMenu(menu);
+            menu = default;
             if (cmd != 0) Execute(cmd);
         }
         finally
         {
-            PInvoke.DestroyMenu(menu);
+            if (!menu.IsNull) PInvoke.DestroyMenu(menu);
         }
     }
 
@@ -189,6 +203,14 @@ internal sealed unsafe class TrayController : IDisposable
     public void ExecuteCommand(uint cmd) => Execute(cmd);
 
     private void Execute(uint cmd)
+    {
+        if (_busy) return;
+        _busy = true;
+        try { ExecuteCore(cmd); }
+        finally { _busy = false; }
+    }
+
+    private void ExecuteCore(uint cmd)
     {
         Log.Info($"tray command {cmd}");
         switch (cmd)

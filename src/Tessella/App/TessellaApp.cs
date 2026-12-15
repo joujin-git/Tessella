@@ -80,6 +80,8 @@ internal sealed unsafe class TessellaApp : IWinEventSink, IDragHost, IDisposable
             _tray.Refresh();
             MessageBoxes.ShowAsync(msg, MessageBoxes.Kind.Warning);
         };
+        // 처음 시작할 때 설정 파일이 깨져 있었으면 여기서 알린다(그때는 받는 쪽이 아직 없었다 — CFG-05).
+        if (_config.InitialErrorMessage is { } initialError) MessageBoxes.ShowAsync(initialError, MessageBoxes.Kind.Warning);
     }
 
     public Settings Settings => _config.Current;
@@ -201,7 +203,7 @@ internal sealed unsafe class TessellaApp : IWinEventSink, IDragHost, IDisposable
 
     // ---------------------------------------------------------------- IWinEventSink
 
-    public void OnMoveSizeStart(HWND hwnd) => _drag.OnMoveSizeStart(hwnd);
+    public void OnMoveSizeStart(HWND hwnd, uint eventTime) => _drag.OnMoveSizeStart(hwnd, eventTime);
     public void OnMoveSizeEnd(HWND hwnd) => _drag.OnMoveSizeEnd(hwnd);
     public void OnWindowCreated(HWND hwnd) => _memory.OnWindowCreated(hwnd);
     public void OnWindowShown(HWND hwnd) => _memory.OnWindowShown(hwnd);

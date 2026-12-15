@@ -83,7 +83,11 @@ internal sealed unsafe class TrayIconImages : IDisposable
             HBITMAP newColor = PInvoke.CreateDIBSection(HDC.Null, &bmi, DIB_USAGE.DIB_RGB_COLORS, &bits, HANDLE.Null, 0);
             if (newColor.IsNull) return source;
             fixed (uint* p = pixels) Buffer.MemoryCopy(p, bits, (long)w * h * 4, (long)w * h * 4);
-            HBITMAP newMask = PInvoke.CreateBitmap(w, h, 1, 1, null);
+            // 마스크는 0 으로 채운다(null 을 넘기면 내용이 정해지지 않는다 — 2026-12-15 리뷰). 32비트 알파가 있으면 마스크는 거의 쓰이지 않는다.
+            int maskStride = ((w + 15) / 16) * 2;
+            var maskBits = new byte[maskStride * h];
+            HBITMAP newMask;
+            fixed (byte* mb = maskBits) newMask = PInvoke.CreateBitmap(w, h, 1, 1, mb);
             var ii = new ICONINFO { fIcon = true, hbmColor = newColor, hbmMask = newMask };
             HICON result = PInvoke.CreateIconIndirect(&ii);
             PInvoke.DeleteObject((HGDIOBJ)newColor.Value);

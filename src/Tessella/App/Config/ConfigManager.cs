@@ -36,6 +36,9 @@ internal sealed class ConfigManager
     /// <summary>설정이 바뀌었을 때(즉시 반영).</summary>
     public event Action<Settings>? Changed;
 
+    /// <summary>처음 읽을 때 난 오류의 메시지 상자 내용 — 그때는 아직 <see cref="Error"/> 를 받는 쪽이 없어서 본체가 시작할 때 띄운다(2026-12-15 리뷰).</summary>
+    public string? InitialErrorMessage { get; private set; }
+
     /// <summary>설정 파일 오류를 알릴 때(메시지 상자 내용).</summary>
     public event Action<string>? Error;
 
@@ -135,9 +138,11 @@ internal sealed class ConfigManager
             // 로그는 영어로 남긴다(화면 문구만 한국어 — CLAUDE.md 기술 스택).
             List<string> english = Strings.InEnglish(() => { SettingsCompiler.Parse(text, out List<string> e); return e; });
             Log.Warn($"settings file has errors; keeping {(initial ? "defaults" : "previous settings")}: {string.Join(" | ", english)}");
-            Error?.Invoke(initial
+            string message = initial
                 ? Strings.ConfigErrorUseDefaults(details, _files.ConfigPath)
-                : Strings.ConfigErrorKeepPrevious(details, _files.ConfigPath));
+                : Strings.ConfigErrorKeepPrevious(details, _files.ConfigPath);
+            if (initial) InitialErrorMessage = message;
+            Error?.Invoke(message);
             return;
         }
         HasError = false;

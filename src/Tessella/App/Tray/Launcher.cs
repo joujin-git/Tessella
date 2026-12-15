@@ -21,7 +21,15 @@ internal static unsafe class Launcher
 {
     public static string? OpenInNotepad(string path)
     {
-        string notepad = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "notepad.exe");
+        string? notepad = FindNotepad();
+        if (notepad is null)
+        {
+            // 메모장은 Windows 11 에서 지울 수 있는 선택 기능이다(Windows Sandbox 에는 없다 — 2026-12-15). 탐색기 창에서 파일을 보여 준다.
+            Log.Warn("notepad.exe not found — showing the settings file in Explorer instead");
+            return ProcessInfo.IsSelfElevated && !ShellIsElevated() && TryStartAsShellUser(Explorer, $"\"{Explorer}\" /select,\"{path}\"")
+                ? null
+                : StartPlain(Explorer, $"/select,\"{path}\"");
+        }
         if (ProcessInfo.IsSelfElevated && !ShellIsElevated())
         {
             if (TryStartAsShellUser(notepad, $"\"{notepad}\" \"{path}\"")) return null;
@@ -47,7 +55,7 @@ internal static unsafe class Launcher
         }
         catch (Win32Exception ex)
         {
-            Log.Warn($"open url failed: {ex.Message}");
+            Log.Warn($"open url failed: Win32 error {ex.NativeErrorCode}");
         }
     }
 
@@ -65,6 +73,15 @@ internal static unsafe class Launcher
         return f.IntegrityKnown && f.IntegrityLevel >= ProcessInfo.IntegrityHigh;
     }
 
+    /// <summary>메모장 위치 — Windows 폴더, System32 순서. 없으면 null.</summary>
+    private static string? FindNotepad()
+    {
+        string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        foreach (string p in new[] { Path.Combine(windows, "notepad.exe"), Path.Combine(windows, "System32", "notepad.exe") })
+            if (File.Exists(p)) return p;
+        return null;
+    }
+
     private static string Explorer => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
 
     private static string? StartPlain(string exe, string args)
@@ -76,7 +93,7 @@ internal static unsafe class Launcher
         }
         catch (Win32Exception ex)
         {
-            Log.Warn($"start {Path.GetFileName(exe)} failed: {ex.Message}");
+            Log.Warn($"start {Path.GetFileName(exe)} failed: Win32 error {ex.NativeErrorCode}");
             return ex.Message;
         }
     }

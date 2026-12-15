@@ -133,6 +133,9 @@ internal static unsafe class Program
         Results.Add(("log-no-errors", errors == 0, $"{errors} error lines"));
         int installs = Count(log, "mouse hook installed"), removes = Count(log, "mouse hook removed");
         Results.Add(("hook-installed-only-while-dragging", installs == removes, $"installed={installs} removed={removes}"));
+        // 감시 타이머는 훅을 걸 때마다 하나 만들고 풀 때 지운다(창 없는 타이머의 번호를 돌려받아 써야 한다 — 2026-12-15 리뷰).
+        int killed = Count(log, " killed"), killFailed = Count(log, "kill failed");
+        Results.Add(("watchdog-timer-killed-each-time", killed == installs && killFailed == 0, $"killed={killed} failed={killFailed} installs={installs}"));
     }
 
     private static int Finish()
