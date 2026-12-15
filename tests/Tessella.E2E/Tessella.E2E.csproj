@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 실제 화면 끌기 테스트 도구(개발 전용 — Tessella.exe 에 들어가지 않는다).
+       테스트 창을 띄우고 SendInput 으로 실제 마우스 끌기·오른쪽 버튼을 보낸 뒤 창 위치를 확인한다.
+       Windows Sandbox 에서도 돌리려고 NativeAOT 로 publish 한다(Sandbox 에는 .NET 이 없다). 사용법은 tests/Tessella.E2E/README.md. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <PublishAot>true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <CsWin32RunAsBuildTask>true</CsWin32RunAsBuildTask>
+    <DisableRuntimeMarshalling>true</DisableRuntimeMarshalling>
+    <CsWin32PlatformTarget>x64</CsWin32PlatformTarget>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.371" PrivateAssets="all" />
+  </ItemGroup>
+
+</Project>

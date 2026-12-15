@@ -505,3 +505,6 @@ credentials*
 .claude/scratch/
 .claude/*.ps1
 .claude/*.txt
+
+# 실제 화면 테스트 도구 폴더 — 위의 *.e2e(Visual Studio 추적 파일) 규칙에 이름이 걸리므로 되살린다
+!tests/Tessella.E2E/

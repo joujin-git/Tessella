@@ -1,0 +1,235 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Tessella 실제 화면 끌기 테스트(E2E). 사용법: tests/Tessella.E2E/README.md
+//   Tessella.E2E --tessella <Tessella.exe 경로> [--work <작업 폴더>] [--only 이름,이름] [--list]
+// 실제 마우스를 움직이므로 실행하는 동안 마우스·키보드를 건드리지 않는다.
+
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.Graphics.Gdi;
+using Windows.Win32.UI.HiDpi;
+using Windows.Win32.UI.WindowsAndMessaging;
+
+namespace Tessella.E2E;
+
+internal sealed record Monitor(Rect Bounds, Rect Work, uint Dpi, bool Primary)
+{
+    public double Scale => Dpi / 96.0;
+}
+
+internal static unsafe class Program
+{
+    private static string _work = "";
+    private static string _log = "";
+    private static Process? _tessella;
+    private static TestUi _ui = null!;
+    private static readonly List<(string Name, bool Pass, string Detail)> Results = [];
+    private static List<Monitor> _monitors = [];
+
+    private static int Main(string[] args)
+    {
+        string? exe = Arg(args, "--tessella");
+        string? only = Arg(args, "--only");
+        _work = Arg(args, "--work") ?? Path.Combine(Path.GetTempPath(), "TessellaE2E");
+        var scenarios = Scenarios.All();
+        if (args.Contains("--list"))
+        {
+            foreach (var s in scenarios) Console.WriteLine(s.Name);
+            return 0;
+        }
+        if (exe is null || !File.Exists(exe))
+        {
+            Console.WriteLine("usage: Tessella.E2E --tessella <path to Tessella.exe> [--work <folder>] [--only a,b] [--list]");
+            return 2;
+        }
+        if (only is not null)
+        {
+            var names = only.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            scenarios = scenarios.Where(s => names.Any(n => s.Name.Contains(n, StringComparison.OrdinalIgnoreCase))).ToList();
+        }
+
+        _monitors = ReadMonitors();
+        foreach (var m in _monitors) Console.WriteLine($"monitor bounds={m.Bounds} work={m.Work} dpi={m.Dpi}{(m.Primary ? " primary" : "")}");
+        PrepareWork(exe);
+        _ui = new TestUi();
+        var backdrops = new List<HWND>();
+        try
+        {
+            // 사용자 창이 붙을 후보로 끼어들지 않게 모든 모니터에 최대화 창을 깐다(최대화 창은 후보가 아니고, 아래 창을 가린다).
+            foreach (var m in _monitors)
+            {
+                var b = _ui.Create(Rect.Xywh(m.Work.Left + 50, m.Work.Top + 50, 400, 300), TestWindowKind.Backdrop, "E2E backdrop");
+                backdrops.Add(b);
+            }
+            Thread.Sleep(300);
+            StartTessella();
+
+            foreach (var s in scenarios)
+            {
+                Console.Write($"- {s.Name} ... ");
+                string detail;
+                bool pass;
+                try
+                {
+                    var ctx = new Ctx(_ui, _monitors, _work);
+                    (pass, detail) = s.Run(ctx);
+                    ctx.Cleanup();
+                }
+                catch (Exception ex)
+                {
+                    pass = false;
+                    detail = ex.GetType().Name + ": " + ex.Message;
+                }
+                Results.Add((s.Name, pass, detail));
+                Console.WriteLine(pass ? $"PASS {detail}" : $"FAIL {detail}");
+                if (_tessella is { HasExited: true })
+                {
+                    Results.Add(("tessella-alive", false, $"Tessella exited with {_tessella.ExitCode}"));
+                    break;
+                }
+            }
+        }
+        finally
+        {
+            StopTessella();
+            foreach (var b in backdrops) _ui.Destroy(b);
+            _ui.Dispose();
+        }
+
+        // 로그 점검: 오류 줄, 훅 걸기·풀기 짝.
+        string log = File.Exists(_log) ? File.ReadAllText(_log) : "";
+        int errors = log.Split('\n').Count(l => l.Contains("[ERR]"));
+        Results.Add(("log-no-errors", errors == 0, $"{errors} error lines"));
+        int installs = Count(log, "mouse hook installed"), removes = Count(log, "mouse hook removed");
+        Results.Add(("hook-installed-only-while-dragging", installs == removes, $"installed={installs} removed={removes}"));
+
+        int failed = Results.Count(r => !r.Pass);
+        Console.WriteLine();
+        Console.WriteLine($"E2E: {Results.Count - failed} passed, {failed} failed");
+        foreach (var r in Results.Where(r => !r.Pass)) Console.WriteLine($"  FAIL {r.Name}: {r.Detail}");
+        File.WriteAllText(Path.Combine(_work, "e2e-result.txt"),
+            string.Join(Environment.NewLine, Results.Select(r => $"{(r.Pass ? "PASS" : "FAIL")} {r.Name} {r.Detail}")) + Environment.NewLine);
+        return failed;
+    }
+
+    private static int Count(string s, string what)
+    {
+        int n = 0, i = 0;
+        while ((i = s.IndexOf(what, i, StringComparison.Ordinal)) >= 0) { n++; i += what.Length; }
+        return n;
+    }
+
+    private static string? Arg(string[] args, string name)
+    {
+        int i = Array.IndexOf(args, name);
+        return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+    }
+
+    private static void PrepareWork(string exe)
+    {
+        if (Directory.Exists(_work))
+            foreach (var f in Directory.GetFiles(_work)) File.Delete(f);
+        Directory.CreateDirectory(_work);
+        string src = Path.GetDirectoryName(Path.GetFullPath(exe))!;
+        foreach (var f in Directory.GetFiles(src))
+        {
+            string name = Path.GetFileName(f);
+            if (name.StartsWith("Tessella_", StringComparison.OrdinalIgnoreCase)) continue;
+            if (name.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase)) continue;
+            File.Copy(f, Path.Combine(_work, name), overwrite: true);
+        }
+        _log = Path.Combine(_work, "Tessella_log.txt");
+        WriteConfig("""{ "logLevel": "debug", "updateCheckEnabled": false }""");
+    }
+
+    public static void WriteConfig(string json) =>
+        File.WriteAllText(Path.Combine(_work, "Tessella_config.json"), json, new UTF8Encoding(false));
+
+    private static void StartTessella()
+    {
+        var psi = new ProcessStartInfo(Path.Combine(_work, "Tessella.exe"), "--instance-tag e2e") { UseShellExecute = false, WorkingDirectory = _work };
+        psi.Environment["TESSELLA_NO_DIALOGS"] = "1";
+        _tessella = Process.Start(psi);
+        var sw = Stopwatch.StartNew();
+        while (sw.ElapsedMilliseconds < 10_000)
+        {
+            if (File.Exists(_log) && ReadLog().Contains("] running")) return;
+            Thread.Sleep(100);
+        }
+        throw new InvalidOperationException("Tessella did not start");
+    }
+
+    public static string ReadLog()
+    {
+        try
+        {
+            using var fs = new FileStream(_log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var r = new StreamReader(fs);
+            return r.ReadToEnd();
+        }
+        catch (IOException) { return ""; }
+    }
+
+    private static void StopTessella()
+    {
+        if (_tessella is null || _tessella.HasExited) return;
+        foreach (HWND h in FindWindows((uint)_tessella.Id, "Tessella.Main")) PInvoke.PostMessage(h, PInvoke.WM_CLOSE, 0, 0);
+        if (!_tessella.WaitForExit(5000))
+        {
+            Results.Add(("tessella-exits-on-close", false, "did not exit within 5s"));
+            _tessella.Kill();
+        }
+        else Results.Add(("tessella-exits-on-close", _tessella.ExitCode == 0, $"exit code {_tessella.ExitCode}"));
+    }
+
+    [ThreadStatic] private static List<HWND>? _found;
+    [ThreadStatic] private static uint _findPid;
+
+    private static List<HWND> FindWindows(uint pid, string cls)
+    {
+        _found = [];
+        _findPid = pid;
+        PInvoke.EnumWindows(&EnumCb, 0);
+        var list = new List<HWND>();
+        Span<char> buf = stackalloc char[256];
+        foreach (var h in _found)
+        {
+            int n = PInvoke.GetClassName(h, buf);
+            if (new string(buf[..n]) == cls) list.Add(h);
+        }
+        return list;
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvStdcall)])]
+    private static BOOL EnumCb(HWND h, LPARAM l)
+    {
+        uint pid = 0;
+        PInvoke.GetWindowThreadProcessId(h, &pid);
+        if (pid == _findPid) _found!.Add(h);
+        return true;
+    }
+
+    [ThreadStatic] private static List<Monitor>? _mons;
+
+    private static List<Monitor> ReadMonitors()
+    {
+        _mons = [];
+        PInvoke.EnumDisplayMonitors(HDC.Null, (RECT*)null, &MonCb, 0);
+        return _mons.OrderByDescending(m => m.Primary).ToList();
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvStdcall)])]
+    private static BOOL MonCb(HMONITOR hm, HDC dc, RECT* r, LPARAM l)
+    {
+        var mi = new MONITORINFO { cbSize = (uint)sizeof(MONITORINFO) };
+        PInvoke.GetMonitorInfo(hm, &mi);
+        uint dx = 96, dy = 96;
+        PInvoke.GetDpiForMonitor(hm, MONITOR_DPI_TYPE.MDT_EFFECTIVE_DPI, &dx, &dy);
+        _mons!.Add(new Monitor(new Rect(mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right, mi.rcMonitor.bottom),
+            new Rect(mi.rcWork.left, mi.rcWork.top, mi.rcWork.right, mi.rcWork.bottom), dx, (mi.dwFlags & 1) != 0));
+        return true;
+    }
+}

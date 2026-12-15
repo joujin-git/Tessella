@@ -3,6 +3,7 @@
     <Project Path="src/Tessella/Tessella.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Tessella.E2E/Tessella.E2E.csproj" />
     <Project Path="tests/Tessella.Tests/Tessella.Tests.csproj" />
   </Folder>
 </Solution>

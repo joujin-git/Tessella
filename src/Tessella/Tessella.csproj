@@ -23,6 +23,8 @@
     <!-- CsWin32 AOT 모드 — LibraryImport·GeneratedComInterface 로 생성 (CsWin32 Getting Started 권장 설정). -->
     <CsWin32RunAsBuildTask>true</CsWin32RunAsBuildTask>
     <DisableRuntimeMarshalling>true</DisableRuntimeMarshalling>
+    <!-- 대상은 win-x64 하나라 CsWin32 가 x64 전용 선언(NOTIFYICONDATAW·SHELLEXECUTEINFOW·GetWindowLongPtr 등)도 생성하게 한다. -->
+    <CsWin32PlatformTarget>x64</CsWin32PlatformTarget>
     <!-- CA1416(Windows 버전 경고) 끔 — 대상은 Windows 11 인데 net10.0-windows 의 기본 최소 OS 는 Windows 7 이라
          CsWin32 가 붙인 버전 표시마다 경고가 난다. 최소 OS 만 올리면 NETSDK1135 로 막히고, 대상 프레임워크에 Windows
          버전을 적으면 Windows 런타임 연동 코드가 exe 에 들어가 커진다(실험 1.8MB→3.5MB). 2026-12-11 결정 —

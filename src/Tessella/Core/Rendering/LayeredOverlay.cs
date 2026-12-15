@@ -1,0 +1,260 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+using System.Runtime.InteropServices;
+using Tessella.Core.Geometry;
+using Tessella.Core.Logging;
+using Tessella.Core.Windowing;
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.Graphics.Direct2D;
+using Windows.Win32.Graphics.Direct2D.Common;
+using Windows.Win32.Graphics.Dxgi.Common;
+using Windows.Win32.Graphics.Gdi;
+using Windows.Win32.UI.WindowsAndMessaging;
+
+namespace Tessella.Core.Rendering;
+
+/// <summary>
+/// 화면 위에 반투명하게 그리는 Tessella 자신의 창(미리보기 테두리 MAG-01, 구역 표시 VIS-02).
+/// <list type="bullet">
+/// <item>Direct2D 로 그린다(CLAUDE.md 기술 스택 — 그래픽 카드 사용). DC 렌더 타깃(기본 형식: 그래픽 카드가 있으면 하드웨어)으로 32비트 DIB 에 그리고
+/// <c>UpdateLayeredWindow</c> 로 픽셀마다 투명도를 준다.</item>
+/// <item>클릭이 통과하고(WS_EX_TRANSPARENT) 활성화되지 않으며(WS_EX_NOACTIVATE) 작업 표시줄·Alt+Tab 에 나오지 않는다(WS_EX_TOOLWINDOW).</item>
+/// <item>그림은 내용이 바뀔 때만 다시 그린다. 같은 크기로 자리만 옮길 때는 <see cref="MoveTo"/> 로 위치만 바꾼다.</item>
+/// </list>
+/// </summary>
+internal sealed unsafe class LayeredOverlay : IDisposable
+{
+    private const string ClassName = "Tessella.Overlay";
+
+    private static ID2D1Factory? _factory;
+    private static readonly HWND TopMost = new(-1); // HWND_TOPMOST
+
+    private HWND _hwnd;
+    private ID2D1DCRenderTarget? _target;
+    private HDC _memDc;
+    private HBITMAP _bitmap;
+    private HGDIOBJ _oldBitmap;
+    private int _width;
+    private int _height;
+    private bool _visible;
+    private RectI _bounds;
+
+    public LayeredOverlay()
+    {
+        _hwnd = WindowHost.Create(ClassName,
+            WINDOW_EX_STYLE.WS_EX_LAYERED | WINDOW_EX_STYLE.WS_EX_TRANSPARENT | WINDOW_EX_STYLE.WS_EX_TOOLWINDOW
+                | WINDOW_EX_STYLE.WS_EX_NOACTIVATE | WINDOW_EX_STYLE.WS_EX_TOPMOST,
+            WINDOW_STYLE.WS_POPUP,
+            static (_, msg, _, _) => msg == PInvoke.WM_NCHITTEST ? (LRESULT)(-1) /* HTTRANSPARENT */ : null);
+    }
+
+    public HWND Handle => _hwnd;
+    public bool IsVisible => _visible;
+    public RectI Bounds => _bounds;
+
+    /// <summary>Direct2D 를 쓸 수 있는가(처음 그릴 때 정해진다).</summary>
+    public static bool Available { get; private set; } = true;
+
+    /// <summary>
+    /// <paramref name="bounds"/>(화면 물리 픽셀) 자리에 <paramref name="draw"/> 로 그린 그림을 보인다.
+    /// 그리기 좌표는 창 안쪽 픽셀이다(1 DIP = 1 px — 렌더 타깃 DPI 96).
+    /// </summary>
+    public void Show(RectI bounds, Action<ID2D1RenderTarget, int, int> draw)
+    {
+        if (_hwnd.IsNull || bounds.IsEmpty) return;
+        if (!EnsureSurface(bounds.Width, bounds.Height)) return;
+        try
+        {
+            var target = (ID2D1RenderTarget)_target!;
+            var rect = new RECT { left = 0, top = 0, right = _width, bottom = _height };
+            _target!.BindDC(_memDc, in rect);
+            target.BeginDraw();
+            target.Clear(new D2D1_COLOR_F());
+            draw(target, _width, _height);
+            HRESULT hr = target.EndDraw();
+            if (hr.Failed)
+            {
+                Log.Warn($"overlay EndDraw failed 0x{hr.Value:X8}; recreating target");
+                ReleaseTarget();
+                return;
+            }
+        }
+        catch (COMException ex)
+        {
+            Log.Warn($"overlay draw failed 0x{ex.HResult:X8}; recreating target");
+            ReleaseTarget();
+            return;
+        }
+        Present(bounds);
+    }
+
+    /// <summary>같은 그림을 다른 자리로 옮긴다(크기가 같을 때).</summary>
+    public void MoveTo(int x, int y)
+    {
+        if (!_visible) return;
+        if (_bounds.Left == x && _bounds.Top == y) return;
+        _bounds = RectI.FromXywh(x, y, _width, _height);
+        PInvoke.SetWindowPos(_hwnd, TopMost, x, y, 0, 0,
+            SET_WINDOW_POS_FLAGS.SWP_NOSIZE | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_NOOWNERZORDER);
+    }
+
+    public void Hide()
+    {
+        if (!_visible) return;
+        PInvoke.ShowWindow(_hwnd, SHOW_WINDOW_CMD.SW_HIDE);
+        _visible = false;
+    }
+
+    private void Present(RectI bounds)
+    {
+        HDC screen = PInvoke.GetDC(HWND.Null);
+        var dst = new System.Drawing.Point(bounds.Left, bounds.Top);
+        var src = new System.Drawing.Point(0, 0);
+        var size = new SIZE { cx = _width, cy = _height };
+        var blend = new BLENDFUNCTION { BlendOp = 0 /* AC_SRC_OVER */, SourceConstantAlpha = 255, AlphaFormat = 1 /* AC_SRC_ALPHA */ };
+        bool ok = PInvoke.UpdateLayeredWindow(_hwnd, screen, &dst, &size, _memDc, &src, new COLORREF(0), &blend, UPDATE_LAYERED_WINDOW_FLAGS.ULW_ALPHA);
+        PInvoke.ReleaseDC(HWND.Null, screen);
+        if (!ok)
+        {
+            Log.Warn($"UpdateLayeredWindow failed: {Marshal.GetLastPInvokeError()}");
+            return;
+        }
+        _bounds = bounds;
+        // 끄는 창(전경)보다 위에 보이게 항상 맨 위로 올린다.
+        PInvoke.SetWindowPos(_hwnd, TopMost, 0, 0, 0, 0,
+            SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE
+                | SET_WINDOW_POS_FLAGS.SWP_SHOWWINDOW | SET_WINDOW_POS_FLAGS.SWP_NOOWNERZORDER);
+        _visible = true;
+    }
+
+    private bool EnsureSurface(int width, int height)
+    {
+        if (_target is not null && width == _width && height == _height) return true;
+        ReleaseSurface();
+
+        if (_factory is null)
+        {
+            var iid = typeof(ID2D1Factory).GUID;
+            HRESULT hr = PInvoke.D2D1CreateFactory(D2D1_FACTORY_TYPE.D2D1_FACTORY_TYPE_SINGLE_THREADED, &iid, null, out object factory);
+            if (hr.Failed)
+            {
+                Log.Error($"D2D1CreateFactory failed 0x{hr.Value:X8}");
+                Available = false;
+                return false;
+            }
+            _factory = (ID2D1Factory)factory;
+        }
+
+        var bmi = new BITMAPINFO();
+        bmi.bmiHeader.biSize = (uint)sizeof(BITMAPINFOHEADER);
+        bmi.bmiHeader.biWidth = width;
+        bmi.bmiHeader.biHeight = -height; // 위에서 아래로
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = 0; // BI_RGB
+        void* bits;
+        _memDc = PInvoke.CreateCompatibleDC(HDC.Null);
+        _bitmap = PInvoke.CreateDIBSection(_memDc, &bmi, DIB_USAGE.DIB_RGB_COLORS, &bits, HANDLE.Null, 0);
+        if (_bitmap.IsNull)
+        {
+            Log.Error($"CreateDIBSection {width}x{height} failed");
+            ReleaseSurface();
+            return false;
+        }
+        _oldBitmap = PInvoke.SelectObject(_memDc, (HGDIOBJ)_bitmap.Value);
+
+        var props = new D2D1_RENDER_TARGET_PROPERTIES
+        {
+            type = D2D1_RENDER_TARGET_TYPE.D2D1_RENDER_TARGET_TYPE_DEFAULT,
+            pixelFormat = new D2D1_PIXEL_FORMAT
+            {
+                format = DXGI_FORMAT.DXGI_FORMAT_B8G8R8A8_UNORM,
+                alphaMode = D2D1_ALPHA_MODE.D2D1_ALPHA_MODE_PREMULTIPLIED,
+            },
+            dpiX = 96,
+            dpiY = 96,
+        };
+        try
+        {
+            _factory.CreateDCRenderTarget(in props, out ID2D1DCRenderTarget target);
+            _target = target;
+        }
+        catch (COMException ex)
+        {
+            Log.Error($"CreateDCRenderTarget failed 0x{ex.HResult:X8}");
+            ReleaseSurface();
+            return false;
+        }
+        _width = width;
+        _height = height;
+        return true;
+    }
+
+    private void ReleaseTarget()
+    {
+        if (_target is not null)
+        {
+            ComRelease.Release(_target);
+            _target = null;
+        }
+    }
+
+    private void ReleaseSurface()
+    {
+        ReleaseTarget();
+        if (!_memDc.IsNull)
+        {
+            if (!_oldBitmap.IsNull) PInvoke.SelectObject(_memDc, _oldBitmap);
+            PInvoke.DeleteDC(_memDc);
+            _memDc = default;
+        }
+        if (!_bitmap.IsNull)
+        {
+            PInvoke.DeleteObject((HGDIOBJ)_bitmap.Value);
+            _bitmap = default;
+        }
+        _oldBitmap = default;
+        _width = _height = 0;
+    }
+
+    public void Dispose()
+    {
+        Hide();
+        ReleaseSurface();
+        WindowHost.Destroy(_hwnd);
+        _hwnd = default;
+    }
+
+    // --- 그리기 도우미 ---
+
+    public static D2D1_COLOR_F Color(uint argb, float opacityMultiplier = 1f)
+    {
+        float a = ((argb >> 24) & 0xFF) / 255f * opacityMultiplier;
+        return new D2D1_COLOR_F
+        {
+            r = ((argb >> 16) & 0xFF) / 255f,
+            g = ((argb >> 8) & 0xFF) / 255f,
+            b = (argb & 0xFF) / 255f,
+            a = Math.Clamp(a, 0f, 1f),
+        };
+    }
+
+    public static ID2D1SolidColorBrush Brush(ID2D1RenderTarget target, D2D1_COLOR_F color)
+    {
+        target.CreateSolidColorBrush(in color, null, out ID2D1SolidColorBrush brush);
+        return brush;
+    }
+
+    public static D2D_RECT_F RectF(float left, float top, float right, float bottom) =>
+        new() { left = left, top = top, right = right, bottom = bottom };
+}
+
+/// <summary>Direct2D 등 COM 객체를 바로 놓는다(소스 생성 COM 은 Marshal.FinalReleaseComObject 대신 ComObject.FinalRelease).</summary>
+internal static class ComRelease
+{
+    public static void Release(object? o)
+    {
+        if (o is System.Runtime.InteropServices.Marshalling.ComObject c) c.FinalRelease();
+    }
+}
