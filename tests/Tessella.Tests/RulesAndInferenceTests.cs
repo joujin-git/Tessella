@@ -192,3 +192,32 @@ public class RulesAndInferenceTests
         Assert.Equal(new RectI(100, 100, 880, 730), DragInference.Project(start, DragKind.Resize, Edges.Right | Edges.Bottom, -20, 30));
     }
 }
+
+/// <summary>화면 끝 판정 — Windows 스냅이 동작하는 바깥 끝에서만 미리보기를 숨긴다(MAG-01).</summary>
+public class SnapEdgeTests
+{
+    private static Tessella.Core.Displays.MonitorInfo M(int l, int t, int r, int b, bool primary = false) =>
+        new(l, new RectI(l, t, r, b), new RectI(l, t, r, b - 40), 96, primary, "", "", "");
+
+    [Fact]
+    public void Outer_edges_are_snap_edges_shared_edges_are_not()
+    {
+        // 왼쪽 모니터(-2560~0)와 주 모니터(0~3440)가 나란히.
+        var mons = new[] { M(0, 0, 3440, 1440, true), M(-2560, -97, 0, 1503) };
+        Assert.True(Tessella.Core.Windowing.SystemSnap.IsAtSnapEdge(3439, 500, mons));   // 주 모니터 오른쪽 끝
+        Assert.True(Tessella.Core.Windowing.SystemSnap.IsAtSnapEdge(1000, 0, mons));     // 주 모니터 위쪽 끝
+        Assert.True(Tessella.Core.Windowing.SystemSnap.IsAtSnapEdge(-2560, 500, mons));  // 왼쪽 모니터 왼쪽 끝
+        Assert.False(Tessella.Core.Windowing.SystemSnap.IsAtSnapEdge(0, 500, mons));     // 맞닿은 경계(오른쪽 모니터 쪽)
+        Assert.False(Tessella.Core.Windowing.SystemSnap.IsAtSnapEdge(-1, 500, mons));    // 맞닿은 경계(왼쪽 모니터 쪽)
+        Assert.False(Tessella.Core.Windowing.SystemSnap.IsAtSnapEdge(1700, 700, mons));  // 가운데
+        Assert.False(Tessella.Core.Windowing.SystemSnap.IsAtSnapEdge(1700, 1439, mons)); // 아래쪽 끝은 스냅 자리가 아니다
+    }
+
+    [Fact]
+    public void Top_edge_with_monitor_above_is_not_a_snap_edge()
+    {
+        var mons = new[] { M(0, 0, 1920, 1080, true), M(0, -1080, 1920, 0) };
+        Assert.False(Tessella.Core.Windowing.SystemSnap.IsAtSnapEdge(900, 0, mons));
+        Assert.True(Tessella.Core.Windowing.SystemSnap.IsAtSnapEdge(900, -1080, mons));
+    }
+}
