@@ -80,7 +80,7 @@ sha256sum src/Tessella/bin/Release/net10.0-windows/win-x64/publish/Tessella.exe
 - 트레이 메뉴, 설정 파일 핫 리로드
 - 강제 종료 후 재실행 시 원복 (Windows 스냅 끄기 옵션)
 - 멀티 모니터·혼합 DPI·관리자 권한 창
-- 포터블 흔적 검사 (portable-design.md 12절 — 이 PC 에서 Sandbox 를 쓸 수 있게 될 때까지는 실제 데스크톱 실행 전후 비교 + 프로세스별 기록, 관리자 터미널) — 단계 완료·흔적 위험 기능 변경 때
+- 포터블 흔적 검사 (portable-design.md 12절 — 기본은 이 PC 의 Windows Sandbox 에서 실행 전후 비교 + 프로세스별 기록, 멀티 모니터·혼합 DPI·실제 그래픽 카드 항목은 실제 데스크톱) — 단계 완료·흔적 위험 기능 변경 때
 ```
 
 ## 금지 사항

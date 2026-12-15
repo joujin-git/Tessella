@@ -245,7 +245,7 @@ Tessella 는 main 직커밋이지만, 여러 PR 이 동시에 열리는 경우�
 
 ## 12. 메모리 — C:↔E: 동기화
 
-이 컴퓨터의 C: 드라이브는 보안 정책으로 수시로 2주 전 시점으로 복원되고, C: 가 .vhd 네이티브 부팅이라 VHD 를 교체할 때도 이전 상태로 돌아간다([c-drive-resets.md](../.claude/memory/c-drive-resets.md)). 기본 메모리 위치(`C:\Users\<user>\.claude\projects\E--dev-Tessella\memory\`)는 복원될 때마다 사라지므로, `autoMemoryDirectory` 를 **`E:/dev/Tessella/.claude/memory`**(절대경로)로 둬서 런타임이 git 추적 트리에 직접 읽고 쓰게 한다.
+이 컴퓨터의 C: 드라이브는 보안 정책으로 수시로 2주 전 시점으로 복원되고, C: 가 .vhdx 네이티브 부팅이라 VHDX 를 교체할 때도 마지막 병합 시점으로 돌아간다([c-drive-resets.md](../.claude/memory/c-drive-resets.md)). 기본 메모리 위치(`C:\Users\<user>\.claude\projects\E--dev-Tessella\memory\`)는 복원될 때마다 사라지므로, `autoMemoryDirectory` 를 **`E:/dev/Tessella/.claude/memory`**(절대경로)로 둬서 런타임이 git 추적 트리에 직접 읽고 쓰게 한다.
 
 - **E: = 정본**: 새 메모리는 처음부터 `.claude/memory/` 에 저장된다. 남는 일은 커밋뿐(Stop hook 이 push)
 - **C: = 보험 사본**: SessionStart 의 `Sync-Memory` 가 C: 의 더 새 파일만 E: 로 흡수(mtime 비교 — 복원된 옛 C: 가 최신 E: 를 덮지 못함)하고, E: → C: 로 미러한다. C: 디렉토리가 없으면 만든다

@@ -50,4 +50,28 @@ pwsh -NoProfile -File spikes/D2DTrace/Measure-Trace.ps1 -Exe spikes/D2DTrace/bin
 **아직 확인하지 않은 것 — 해당 기능을 만들 때 이 스크립트로 다시 잰다**
 - 글자 그리기(DirectWrite), Direct2D 효과(흐림 등), 비트맵 — 이번에는 사각형·타원만 그렸다
 - AMD·Intel 그래픽이 기본 어댑터인 장비 — 이 노트북은 NVIDIA 가 0번이었다
-- 앱 전체의 흔적 — portable-design.md 12절 방식(실행 전후 비교 + 프로세스별 기록)으로 P1 에서 잰다. 이 스크립트의 전후 비교를 앱 전체 범위로 넓혀 쓴다. 목표는 이 PC 의 Windows Sandbox 다. 지금은 이 PC(.vhd 네이티브 부팅)에서 기능을 켜면 무한 재부팅이 나서, 쓸 수 있게 될 때까지는 위 방식으로 한다(2026-12-12 결정)
+- 앱 전체의 흔적 — portable-design.md 12절 방식으로 P1 에서 잰다. 기본은 이 PC 의 Windows Sandbox(2026-12-15부터 — 아래 SandboxTrace)이고, 그래픽 카드 캐시는 Sandbox 안 그래픽이 가상화된 연결이라 실제 데스크톱에서 이 스크립트로 다시 잰다
+
+## SandboxTrace — 이 PC 의 Windows Sandbox 에서 흔적 검사가 되는가
+
+`Run-InSandbox.ps1` 은 Sandbox **안에서** 돌린다(Windows PowerShell 5.1 — 그래서 ASCII 로만 썼다). HKCU 전체·`HKLM\SOFTWARE`·AppData 셋·ProgramData·예약 작업 폴더·exe 폴더를 기록하고, 잡음 대조군(20초 대기) → Tessella.exe → 양성 대조군(일부러 남기는 흔적 5건) 순서로 전후를 비교해 `C:\T\out\report.txt` 에 적는다. 호스트 쪽은 아래처럼 손으로 했다(호스트 스크립트는 P1 에서 만든다).
+
+```powershell
+wsb start --raw                                            # → {"Id": "..."}  창 없이 2초
+wsb share --id <Id> -f <exe 폴더>    -s C:\T\app            # 읽기 전용
+wsb share --id <Id> -f <스크립트 폴더> -s C:\T\scripts        # 읽기 전용
+wsb share --id <Id> -f <결과 폴더>   -s C:\T\out -w         # 쓰기 허용
+wsb connect --id <Id>                                      # Sandbox 창 → 사용자 로그온. 창이 닫힐 때까지 돌아오지 않음(백그라운드로)
+wsb exec --id <Id> -r ExistingLogin -c "powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\T\scripts\Run-InSandbox.ps1"
+wsb stop --id <Id>
+```
+
+**결과 (2026-12-15, Windows 11 Enterprise 26100 Sandbox, 앱 0.8.114.0, 대상 = 뼈대 Tessella.exe)**
+- 절차는 전부 동작했다. `wsb connect` 를 하기 전에는 `-r ExistingLogin` 이 「로그온 세션이 없습니다(0x80070520)」 로 실패하고 `-r System` 만 됐다
+- Sandbox 사용자 `WDAGUtilityAccount` 는 관리자 권한이고 `wpr -status` 가 바로 돈다 → 프로세스별 기록(ETW)을 UAC 없이 Sandbox 안에서 쓸 수 있다(실제 기록은 아직)
+- Sandbox 안에도 그래픽 카드가 보인다(AMD Radeon 610M·NVIDIA RTX 4060 Laptop, 가상화된 연결). 화면은 원격 디스플레이 하나, 2560×1600
+- 한 번 기록 = 614,587건, 42초
+- 양성 대조군: HKCU 키·값, `%APPDATA%` 폴더·파일, `%LOCALAPPDATA%` 파일 — **5건 중 5건** 잡힘
+- 읽기 전용 공유의 exe 옆에 쓰기 → `UnauthorizedAccessException`(규칙 3 시험에 쓸 수 있음)
+- 잡음: 로그온 1~2분 뒤 20초 대기 123건(HKLM 계정 캐시·Edge WebView·예약 작업 캐시, HKCU 0건). 다음 구간엔 탐색기가 HKCU `Explorer\FileExts` 에 80건 이상. 로그온 약 4분 뒤 60초 대기는 새로 생긴 것 0건·바뀐 것 4건(HKLM)이었지만, 이어진 100초에 Windows 예약 작업(저장 공간 센스·원격 분석·BITS·오류 보고)이 HKCU 포함 60건 → 전후 비교 단독으로는 판정하지 않는다(portable-design.md 12절)
+- 계측 실수 하나: Tessella.exe 는 창 프로그램(WinExe)이라 PowerShell `&` 로 실행하면 기다리지도 않고 `$LASTEXITCODE` 도 안 바뀐다. 1차에 찍힌 「종료 코드 0」 은 앞서 돈 `whoami` 의 값이었다 → `Start-Process -Wait -PassThru` 로 고쳤고 Sandbox 에서 `exit=0` 확인

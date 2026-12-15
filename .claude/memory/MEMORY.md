@@ -1,9 +1,9 @@
 - [User role — 비개발자 + 바이브 코딩](user_role.md) — 1인 개발자, 용어 풀이 곁들이기, 결정 효과 구체적으로.
 - [Harness design](feedback_harness_design.md) — KoEnVue 하네스를 이어받음: Opus·fastMode false·effort 항상 xhigh·큰 작업만 워크플로우·main 직커밋·Co-Authored-By 없음. Tessella 차이: defaultMode 미설정, P1~P4=개발 단계(규칙은 포터블 규칙 1~6), CLAUDE.md 60줄.
 - [인터뷰 적극 사용](feedback-interview-actively.md) — 결정이 조금이라도 필요하면 AskUserQuestion 으로 묻기. 선택지마다 결과·권장안, 근거는 먼저 확인.
-- [C: 수시 초기화](c-drive-resets.md) — 정기 복원·VHD 교체로 전역 git 설정·Sandbox 기능이 사라짐. 세션 시작 때 `git var GIT_AUTHOR_IDENT`·InstallState 재확인.
+- [C: 수시 초기화](c-drive-resets.md) — 정기 복원·VHDX 교체로 병합 안 된 C: 변경(전역 git 설정·Windows 기능 등)이 사라짐. 세션 시작 때 `git var GIT_AUTHOR_IDENT`·InstallState 재확인.
 - [폴더 이름 변경 시 Claude 흔적 2곳](claude-rename-traces.md) — ~/.claude.json(신뢰, 밖에서 고침) + 앱 「환경」(json 은 앱이 Local Storage 사본으로 되돌림 → 앱 화면에서만). 12-12 두 번째 교체에서 확정: 1.bat [3/3] 이 [완료] 를 찍어도 앱이 켜지면 되돌아감(json 은 `fileMirrored` 사본).
-- [VHD 부팅 + Sandbox 무한 재부팅](vhd-native-boot-sandbox.md) — C: = 3단계 .vhd 네이티브 부팅. Sandbox 켜기 → 무한 재부팅(12-11). 부팅에 닿는 변경은 이 환경부터 고려. 12-12 14:01 P_a 병합 → 1.bat 불필요.
+- [VHDX 부팅 + Sandbox](vhd-native-boot-sandbox.md) — C: = 3단계 .vhdx 네이티브 부팅(`D:\@VHDx`, 관리 = `D:\@SCR\VHDxMgr`). 12-14 .vhdx 전환 뒤 Sandbox 정상(.vhd 시절 12-11 은 무한 재부팅). 부팅에 닿는 변경은 이 환경부터 고려.
 - [Workflow rules](feedback_workflow_rules.md) — 빌드 = debug + release publish 항상 둘 다, 커밋 = `git push` 까지 (Stop hook 이 턴 끝 자동 push). 저장소는 공개.
 
 아래는 KoEnVue 에서 얻은 작업 교훈 — 사례는 KoEnVue 것이지만 Tessella 에도 그대로 적용한다.
