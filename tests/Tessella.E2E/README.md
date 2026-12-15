@@ -8,7 +8,7 @@ tests/Tessella.E2E/bin/Debug/net10.0-windows/Tessella.E2E.exe --tessella <Tessel
 ```
 
 - **실행하는 동안 마우스·키보드를 건드리지 않는다.** 실제 커서가 움직인다
-- `--tessella` 로 준 exe 가 있는 폴더의 파일을 작업 폴더로 복사해 `--instance-tag e2e` 로 띄운다(사용자가 쓰는 Tessella 와 단일 실행 잠금이 겹치지 않게). 설정은 `logLevel: debug`, 업데이트 확인 끔
+- `--tessella` 로 준 exe 가 있는 폴더의 파일을 작업 폴더로 복사해 `--instance-tag e2e` 로 띄운다(사용자가 쓰는 Tessella 와 단일 실행 잠금이 겹치지 않게). 설정은 `logLevel: debug`, 업데이트 확인 끔, 모니터별 레이아웃 목록은 가로·세로 두 줄로 고정한다(`Program.Config()`). 기본 설정에는 특정 모니터(개발자 PC)용 줄이 있어서, 기본값을 그대로 쓰면 「오른쪽 버튼 1번 → 2 columns」 같은 시나리오가 그 PC 에서만 달라지기 때문이다. 설정을 바꾸는 시나리오도 `Program.Config(추가 키)` 로 이 고정 목록을 유지한다
 - 모든 모니터에 최대화한 「배경」 창을 깔아 사용자의 다른 창이 붙을 후보로 끼어들지 않게 한다
 - 결과는 화면과 `<작업 폴더>\e2e-result.txt`. 종료 코드 = 실패 수
 - 다른 창 관리 도구(AquaSnap 등)가 켜져 있으면 결과가 섞인다 — 끄고 돌린다. AquaSnap 을 강제 종료하면 Windows 의 화면 끝 스냅이 로그아웃까지 꺼진 채로 남을 수 있다(`docs/plans/2026-12-15-p1-p4-implementation.md` 4절)
