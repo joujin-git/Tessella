@@ -80,7 +80,7 @@
 - 미리보기·구역 표시를 Direct2D **소프트웨어** 렌더 타깃으로 그린다. 처음(그래픽 카드)에는 Sandbox 흔적 검사에서 AMD 드라이버 셰이더 캐시(%LOCALAPPDATA%\AMD\DxCache\*.parc)를 Tessella 프로세스가 만들었다(포터블 규칙상 Tessella 흔적). CLAUDE.md 기술 스택 줄도 고쳤다 [바꾸기 쉬움 — 상수 하나]
 
 ### CFG-09 업데이트 확인
-- **기본값을 끔으로 바꿨다(사용자 결정 대기).** Sandbox 흔적 검사에서 HTTPS 인증서 확인이 %USERPROFILE%\AppData\LocalLow\Microsoft\CryptnetFlushCache\ 를 남겼다(Tessella 프로세스, 프로세스별 기록). features.md CFG-09 가 「흔적이 나오면 기본값을 사용자와 다시 정한다」고 정해 두었으므로 그때까지 안전한 쪽으로 둔다 [바꾸기 쉬움]
+- **기본값 끔 — 2026-12-15 사용자 결정(권장안).** Sandbox 흔적 검사에서 HTTPS 인증서 확인이 %USERPROFILE%\AppData\LocalLow\Microsoft\CryptnetFlushCache\ 를 남겼다(Tessella 프로세스, 프로세스별 기록). features.md CFG-09 가 「흔적이 나오면 기본값을 사용자와 다시 정한다」고 정해 두었고, 사용자가 끈 채로 두기로 했다. 인증서 캐시는 예외에 넣지 않는다 [바꾸기 쉬움]
 - `api.github.com/repos/joujin-git/Tessella/releases/latest`(정식 릴리즈만), 시간 제한 5·5·5·10초, 받은 주소가 github.com 이 아니면 저장소 릴리즈 페이지로 대신. 릴리즈가 없으면(404) 아무것도 안 함
 
 ### CFG-11 관리자 권한으로 실행
@@ -101,7 +101,7 @@
 - 상태 파일: 저장 직전에 다시 읽어 다른 PC·사용자 기록을 지킨다(같은 PC 두 사용자가 동시에 쓸 때)
 - 메모장이 없으면(Windows 11 선택 기능 — Sandbox 에는 없음) 탐색기 창에서 설정 파일을 보여 준다
 - 로그에는 Windows 가 화면 언어로 만든 오류 문장 대신 오류 번호·종료 코드만 남긴다
-- 리뷰가 「사용자 결정 필요」로 남긴 것: 새 창 배치에서 딸린 창 제외(위에 [T] 로 정함), 그리기 방식·업데이트 확인 기본값(위 결정 — 아침에 확인)
+- 리뷰가 「사용자 결정 필요」로 남긴 것: 새 창 배치에서 딸린 창 제외, 그리기 방식·업데이트 확인 기본값 — 모두 아래 5절대로 확정(2026-12-15 사용자 결정)
 
 ## 3. 테스트용 장치 (사용자 기능 아님)
 
@@ -128,14 +128,17 @@
 - **가만히 있을 때**: 1분 동안 CPU 16ms(0.03%), 스레드 6개, 작업 집합 16MB
 - **실제 앱**(E2E `--realapps`): Windows 11 메모장(탭이 있는 직접 그린 제목 표시줄)·탐색기(탭)·계산기(스토어 앱)를 끌어 다른 창 옆에 놓으면 정확히 붙는다. 계산기는 앱 이름이 안쪽 실제 프로세스(CalculatorApp.exe)로 잡힌다
 - **화면 모양**: E2E `--showcase` 캡처로 미리보기 테두리·구역·순번 점을 확인
-## 5. 사용자 결정이 필요한 것 (아침에 여쭐 것)
+## 5. 사용자 결정 (2026-12-15 — 「권장대로 정해줘」)
 
-1. **업데이트 확인(CFG-09) 기본값** — 지금은 끔. 켜면 Windows 인증서 캐시(`AppData\LocalLow\Microsoft\CryptnetFlushCache`)가 남는다. ① 끈 채로 ② 이 캐시를 예외로 하고 다시 켬
-2. **그리기 방식** — 그래픽 카드 그리기가 AMD 드라이버 캐시를 남겨 소프트웨어 그리기로 바꿨다(CLAUDE.md 기술 스택 줄도 고침). 그대로 둘지
-3. **자동 실행(CFG-08)을 켜면 Windows 가 만드는 알림 키**(`Notifications\Settings\Windows.SystemToast.StartupApp`, `RunNotification`) — 예외 목록에 넣을지
-4. **exe 아이콘 캐시** — 예외 목록에 넣을지(Tessella 사용 구간에서는 바뀌지 않음)
-5. **새 창 배치(MEM-01)에서 딸린 창 제외** — 리뷰가 「사용자 결정」으로 남긴 것을 [T] 로 정했다. 그대로 둘지
+밤새 「사용자 결정 필요」로 남긴 다섯 가지를 사용자가 권장안대로 정했다.
 
+| 질문 | 결정 | 반영 |
+|---|---|---|
+| 업데이트 확인(CFG-09) 기본값 | **끔 유지.** 인증서 캐시(`CryptnetFlushCache`)는 예외에 넣지 않는다. 필요하면 사용자가 설정 파일에서 켠다 | features.md CFG-09, portable-design 2절, AppConfig 주석 |
+| 그리기 방식 | **Direct2D 소프트웨어 그리기 유지**(그래픽 드라이버 캐시 흔적 없음, 화면 모양 같음) | CLAUDE.md·portable-design 11절(이미 반영) |
+| CFG-08 을 켰을 때 Windows 가 만드는 시작 앱 알림 키 | **Windows 기록 예외에 넣는다**(Tessella 이름 없는 Windows 관리 키) | portable-design 2절 표, features.md CFG-08 |
+| 탐색기 아이콘 캐시 | **Windows 기록 예외에 넣는다**(어떤 exe 에나 생기는 탐색기 동작) | portable-design 2절 표 |
+| 새 창 배치(MEM-01)에서 딸린 창 제외 | **유지** | features.md MEM-01(이미 반영) |
 ## 6. 확인하지 못한 것 (사람이 실제로 볼 것)
 
 - **UAC 를 거부하는 경우**(CFG-11): 이 PC 는 UAC 가 「알리지 않음」이라 거부를 만들 수 없었다

@@ -46,13 +46,12 @@ Tessella가 쓰지 않아도 Windows가 모든 프로그램에 대해 남기는 
 | 트레이 아이콘 기록 | `HKCU\Control Panel\NotifyIconSettings\<번호>` (exe 경로 포함) | Windows 11 탐색기가 트레이 아이콘을 띄운 프로그램마다 기록한다. 포터블 KoEnVue(`D:\_portable\KoEnVue\KoEnVue.exe`)의 기록을 2026-12-11에 확인했다 |
 | 실행 기록 | `C:\Windows\Prefetch`, BAM(`HKLM\SYSTEM\CurrentControlSet\Services\bam`), Amcache | Windows가 실행한 프로그램마다 기록한다. 이 노트북에서 Prefetch가 켜져 있고(`EnablePrefetcher=3`) BAM 키가 있음을 확인했다. 내용은 관리자 권한이 있어야 볼 수 있다 |
 | 탐색기 실행 기록 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist`, 최근 항목, 점프 목록 | 탐색기에서 더블클릭해 실행했을 때 |
+| 탐색기 아이콘 캐시 | `%LOCALAPPDATA%\Microsoft\Windows\Explorer\iconcache_*.db` | 탐색기가 폴더를 열어 exe 아이콘을 보여 줄 때(어떤 exe 에나 생기는 탐색기 동작). 2026-12-15 흔적 검사에서 Tessella 를 실행·사용하는 구간에는 바뀌지 않았다. 2026-12-15 사용자 결정으로 예외에 넣었다 |
+| Windows 시작 앱 알림 기록 (CFG-08 을 켰을 때만) | `HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.StartupApp`, `HKCU\Software\Microsoft\Windows\CurrentVersion\RunNotification` | 사용자가 「시작 시 자동 실행」을 켜면 Windows 가 시작 앱 알림용으로 만드는 일반 키(Tessella 이름 없음). Windows 가 관리해 흔적 제거 뒤에도 남는다. 2026-12-15 Sandbox 흔적 검사에서 확인, 같은 날 사용자 결정으로 예외에 넣었다 |
 
 - 그래픽 드라이버의 셰이더 캐시(`%LOCALAPPDATA%\D3DSCache`, `%LOCALAPPDATA%\AMD\DxCache` 등)는 **예외가 아니다**. Tessella가 그래픽 카드로 그려서 생기는 흔적이므로 Tessella 책임이다. 2026-12-15 Sandbox(AMD 그래픽이 보임) 흔적 검사에서 그래픽 카드 그리기가 `AMD\DxCache\*.parc` 를 만든 것을 프로세스별 기록으로 확인해 소프트웨어 그리기로 바꿨다(11절). 이 노트북에는 GPU를 쓴 앱마다 `D3DSCache` 아래 폴더가 생겨 있다(2026-12-11 기준 9개). 2026-12-11 실험에서 Direct2D로 사각형·타원을 그렸을 때는 이런 캐시가 생기지 않았다(11절, `spikes/README.md`)
-- exe 아이콘(2026-12-15 추가, `tools/IconGen`)은 탐색기가 아이콘 캐시(`%LOCALAPPDATA%\Microsoft\Windows\Explorer\iconcache_*.db`)에 적을 수 있다. 탐색기에 보이는 모든 exe에 생기는 Windows 기록인지 첫 흔적 검사(P1)에서 확인하고, 그렇다면 위 예외 목록에 넣을지 사용자와 정한다
-- **사용자 결정 대기 (2026-12-15 Sandbox 흔적 검사)** — 옵션을 켰을 때만 생기는 Windows 쪽 기록. 예외 목록에 넣을지 정해야 한다
-  - CFG-08(시작 시 자동 실행)을 켜면 Windows 가 「시작 앱 알림」용 일반 키 `HKCU\Software\Microsoft\Windows\CurrentVersion\Notifications\Settings\Windows.SystemToast.StartupApp` 과 `...\CurrentVersion\RunNotification` 을 만든다. Tessella 이름은 없고 흔적 제거 뒤에도 남는다(Windows 가 관리)
-  - CFG-09(업데이트 확인)를 켜면 HTTPS 인증서 확인 때 `%USERPROFILE%\AppData\LocalLow\Microsoft\CryptnetFlushCache\` 가 생기고, 루트 인증서가 없는 깨끗한 Windows 에서는 `HKLM\SOFTWARE\Microsoft\SystemCertificates\AuthRoot\Certificates\<지문>` 도 생긴다(Tessella 프로세스 — 프로세스별 기록). 그래서 기본값을 끔으로 두었다(features.md CFG-09)
-  - exe 아이콘 캐시: Tessella 를 실행·사용하는 구간에서는 `iconcache_*.db` 가 바뀌지 않았다. 탐색기는 폴더를 열어 exe 를 보여 줄 때만 아이콘을 캐시한다 — 어떤 exe 에나 생기는 탐색기 동작이라 예외로 보는 것이 맞아 보이지만 목록에 넣는 것은 사용자 결정- "흔적 제거" 메뉴는 이 예외 목록을 지우지 않는다. Windows가 관리하는 기록이고, Tessella가 떠 있는 동안에는 다시 만들어지기 때문이다
+- **업데이트 확인(CFG-09)의 인증서 캐시는 예외에 넣지 않는다** (2026-12-15 사용자 결정). 켜면 HTTPS 인증서 확인 때 `%USERPROFILE%\AppData\LocalLow\Microsoft\CryptnetFlushCache\` 가 생기고, 루트 인증서가 없는 깨끗한 Windows 에서는 `HKLM\SOFTWARE\Microsoft\SystemCertificates\AuthRoot\Certificates\<지문>` 도 생긴다(Tessella 프로세스 — 프로세스별 기록). 그래서 기본값은 끔이고, 켜는 것은 사용자가 설정 파일에서 직접 고른다(features.md CFG-09)
+- "흔적 제거" 메뉴는 이 예외 목록을 지우지 않는다. Windows가 관리하는 기록이고, Tessella가 떠 있는 동안에는 다시 만들어지기 때문이다
 
 ## 3. 전역 감시 구조 (DLL 인젝션 없음)
 
@@ -203,13 +202,13 @@ Tessella가 쓰지 않아도 Windows가 모든 프로그램에 대해 남기는 
 
 ### 체크리스트
 
-- [x] 위 방법으로 실행했다가 종료한 뒤, 레지스트리·AppData·예약 작업·드라이버 캐시에 Tessella 때문에 생긴 흔적이 없다 (2절의 Windows 자동 기록 예외만 허용) — **기본 설정 기준 확인**(2026-12-15 Sandbox 3차: 트레이 아이콘 기록만, 드라이버 캐시 0건 — 소프트웨어 그리기로 바꾼 뒤). 옵션을 켜면 남는 것은 2절 「사용자 결정 대기」
+- [x] 위 방법으로 실행했다가 종료한 뒤, 레지스트리·AppData·예약 작업·드라이버 캐시에 Tessella 때문에 생긴 흔적이 없다 (2절의 Windows 자동 기록 예외만 허용) — **기본 설정 기준 확인**(2026-12-15 Sandbox 3차: 트레이 아이콘 기록만, 드라이버 캐시 0건 — 소프트웨어 그리기로 바꾼 뒤). 옵션을 켰을 때: CFG-08 은 Windows 시작 앱 알림 기록(2절 예외 — 2026-12-15 사용자 결정), CFG-09 는 인증서 캐시(예외 아님 — 그래서 기본 끔)
 - [x] exe 폴더에 생긴 파일이 모두 `Tessella_*.*`이고 하위 폴더가 없다. exe 폴더 밖에는 사용자가 켠 자동 실행 작업만 있다 (2026-12-15 Sandbox 3차 프로세스별 기록: exe 폴더 밖 파일 쓰기 0건 — 업데이트 확인을 켠 실행의 인증서 캐시만 예외)
 - [x] Windows 스냅 끄기(CFG-07)를 켠 상태에서 작업 관리자로 강제 종료 → 다시 실행하면 원래 값으로 돌아온다 (2026-12-15 E2E: 다시 실행하면 옵션이 켜져 있으니 꺼진 채 유지되고, 원래 값이 기록돼 있어 옵션을 끄면 켬으로 돌아온다. 로그아웃하면 저장하지 않는 변경이라 저절로 돌아온다)
 - [x] 혼합 DPI 멀티 모니터에서 자석 흡착과 구역 사이에 틈이나 겹침이 없다 (2026-12-15 E2E, 100%·150% 모니터 — 테스트 창 기준. 크기를 스스로 바꾸는 실제 앱은 확인 못 함)
 - [x] 관리자 권한 창: 일반 권한일 때는 건너뛰고 알리며, 관리자 권한으로 실행(CFG-11)을 켜면 제어된다. UAC를 거부하면 일반 권한으로 계속한다 (2026-12-15 관리자 권한 4단계 테스트. **UAC 거부는 확인 못 함** — 이 PC 는 UAC 가 「알리지 않음」)
 - [x] 관리자 권한으로 실행했다가 일반 권한으로 돌아와도 `Tessella_*.*` 파일을 쓸 수 있다 (2026-12-15 — 관리자 소유 상태 파일도 폴더 권한을 물려받아 쓰기 가능)
-- [x] 트레이 풍선 알림이 한 번도 뜨지 않는다(알림 설정 키가 생기지 않는다) (2026-12-15: 코드에 풍선 알림 없음, Sandbox 에서 Tessella 이름의 알림 키 없음. 단 CFG-08 을 켜면 Windows 가 일반 키 `Windows.SystemToast.StartupApp` 을 만든다 — 2절 「사용자 결정 대기」)
+- [x] 트레이 풍선 알림이 한 번도 뜨지 않는다(알림 설정 키가 생기지 않는다) (2026-12-15: 코드에 풍선 알림 없음, Sandbox 에서 Tessella 이름의 알림 키 없음. 단 CFG-08 을 켜면 Windows 가 일반 키 `Windows.SystemToast.StartupApp` 을 만든다 — 2절 예외 「Windows 시작 앱 알림 기록」)
 - [ ] 해상도·배율을 바꾸거나 모니터를 다시 연결한 뒤, 구역이 새 작업 영역에 맞게 다시 계산된다
 - [x] exe 폴더가 읽기 전용일 때 경고 후 읽기 전용으로 동작한다. 시스템 옵션 세 가지는 켜지지 않고(트레이 항목이 흐림), 앱별 구역 기억은 실행 중에만 동작한다 (2026-12-15 Sandbox: 파일이 생기지 않고 CFG-07 이 켜지지 않음, 구역 기억은 단위 테스트. 흐린 트레이 항목은 눈으로 확인 못 함)
 - [x] "흔적 제거" 실행 후 이 PC의 opt-in 항목이 모두 원래대로 돌아가고, 이 PC의 CFG-07·08 켜짐 기록이 지워져 다음 실행 때 다시 생기지 않는다. 관리자 권한으로 실행(CFG-11)은 켜진 채로 남는다 (2026-12-15 E2E·Sandbox: 작업 삭제·스냅 복원·기록 지움. 단 CFG-08 때문에 Windows 가 만든 알림 키는 남는다 — 2절)
