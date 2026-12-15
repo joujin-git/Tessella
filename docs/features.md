@@ -170,6 +170,20 @@ Tessella 는 두 가지 일을 하는 Windows 창 관리 앱이다. 하나는 �
 | 키보드로 옮기기·크기 조절 (Alt+Space) | 아무것도 안 함 (12-15 결정) | Windows 는 마우스로 끌 때와 같은 신호를 보낸다. 끌기가 시작될 때 왼쪽 버튼이 눌려 있지 않으면 키보드로 보고 관여하지 않는다 |
 | 새 창이 열림 | 마지막 구역에 놓기 (MEM-01) | 앱이 스스로 마지막 위치를 되살려도 구역이 이긴다(12-15 결정). 탭을 끌어내는 등 끄는 중에 생긴 창과 최대화로 열린 창은 건드리지 않는다 |
 
+### 다른 창 관리 도구와 함께 쓰기 (2026-12-15 권장 구성)
+
+원칙은 **창을 끌어 놓는 동작 하나를 한 앱만 맡는 것**이다. 창을 다른 창·화면 가장자리에 붙이는 일과 구역은 Tessella 가, 화면 끝으로 끌어 반쪽·최대화하는 일은 Windows 스냅이 맡는다.
+
+| 도구 | 권장 | 이유 |
+|---|---|---|
+| AquaSnap | 끈다(자동 시작 해제). 계속 쓰려면 설정 창(트레이 아이콘이 숨겨져 있으면 시작 메뉴에서 AquaSnap 검색 → 「Configuration」)에서 AquaMagnet 의 붙는 대상 네 항목과 도킹(「Snapping mode」 = 「Disabled」)은 꼭 끄고, AquaGlue(「Enable AquaGlue」)도 끈다. AquaStretch·AquaShake·마우스 단축키는 둬도 된다. Win+방향키는 Windows 와 AquaSnap 단축키 중 하나만 맡게 한다 | 자석: AquaSnap 이 끄는 도중 붙이고, 놓으면 Tessella 가 다시 계산해 한 번 더 옮길 수 있다(AquaSnap 은 창 안쪽 모서리에도 붙어 결과가 다르다). 도킹: Tessella 는 Windows 스냅이 동작하는 화면 끝에서만 물러나므로, AquaSnap 도킹과는 놓은 뒤 서로 창을 옮긴다. 구역을 띄운 채 화면 끝에 놓을 때도 다툰다. Glue: Tessella 가 끈 창만 다시 붙여 함께 옮긴 창들의 줄이 어긋난다(흡착 없이 놓는 방법은 없다 — MAG-01) |
+| Windows 스냅 | 켜 둔다(CFG-07 은 기본대로 끔). 「창을 끌 때 화면 가장자리까지 끌지 않고 스냅할 수 있습니다」는 끈다. 구역을 자주 쓰면 「창을 화면 맨 위로 끌 때 … 스냅 막대」도 끈다. 최대화 단추 위 스냅 레이아웃, 「옆에 스냅할 수 있는 항목 표시」, 작업 표시줄의 스냅된 창 표시, Win+방향키는 그대로 둔다(끄는 동작과 관계없음) | 가장자리 근처 스냅은 화면 끝에 닿기 전부터 동작해 Tessella 자석과 겹치는 범위를 넓힌다. 스냅 막대는 구역 표시와 겹쳐 뜬다 |
+| PowerToys FancyZones | 함께 쓰지 않는다 | 구역(ZONE-01)·앱별 구역 기억(MEM-01)과 같은 일을 한다 |
+
+- **구역 위주로 쓸 때**: CFG-07 을 트레이로 켜서 화면 끝 충돌을 아예 없앤다. 반쪽 배치는 2분할 레이아웃 구역으로 대신하고, 키보드 배치가 필요하면 AquaSnap 을 단축키만 켜 둔다. Windows 의 Win+방향키·스냅 레이아웃이 함께 꺼지는지는 P2 에서 확인한다(CFG-07 부작용)
+- AquaSnap 도움말(읽은 범위)에는 앱별 제외 목록과 일시 정지 기능이 없다. Tessella 제외 목록(CFG-01)으로 AquaSnap 쪽 문제를 피할 수는 없다
+- 근거: 2026-12-15 개발 PC 의 AquaSnap 1.24.1 설정(자석·도킹·Glue·단축키·마우스 단축키 모두 켜짐)과 AquaSnap·Microsoft 도움말(8절). AquaSnap 자석이 끄는 도중 붙는다는 것은 도움말의 「빠르게 움직일 때는 끌어당기지 않음」 설정에서 추정한 것이다. Windows 설정 문구는 Microsoft 한국어 도움말에서 옮겨 실제 화면과 조금 다를 수 있다. Tessella 쪽 동작은 P2·P3 실험(Windows 스냅과 함께, 구역 우선)으로 확정한다
+
 ---
 
 ## 5. 알려진 한계 (감수)
@@ -182,7 +196,7 @@ Tessella 는 두 가지 일을 하는 Windows 창 관리 앱이다. 하나는 �
 - Windows 11 의 둥근 모서리 때문에 붙여 둔 창의 모서리 부분에 작은 틈이 보인다(둥근 모서리 끄기 CFG-03 은 뺐다)
 - 배율이 다른 모니터로 옮겨 붙이거나 구역에 넣으면 앱이 배율 변화에 맞춰 크기를 스스로 바꾼다. Tessella 가 앱이 바꾼 뒤 한 번 더 자동으로 맞춘다(12-15 결정). 되는지는 P2·P3 실험으로 확인하고, 앱이 계속 버티면 사용자가 한 번 더 끌어 맞춰야 한다
 - 터치·펜으로 끌 때는 오른쪽 버튼이 없어 구역을 부를 수 없다
-- 다른 창 관리 앱(PowerToys FancyZones, AquaSnap 등)과 함께 쓰면 서로 창을 옮겨 충돌한다. 함께 쓰지 않는다
+- 다른 창 관리 앱에 같은 동작(끌어 놓을 때 자리 잡기)을 함께 맡기면 서로 창을 옮겨 충돌한다. PowerToys FancyZones 는 함께 쓰지 않는다. AquaSnap 은 끄기를 권하고, 계속 쓰려면 자석·도킹·Glue 를 끈다(4절 「다른 창 관리 도구와 함께 쓰기」)
 - 앱별 구역 기억(MEM-01)을 모든 새 창에 적용하므로(12-15 결정), 앱이 창 여러 개를 한꺼번에 열면(브라우저 세션 복원 등) 모두 같은 구역에 겹쳐 쌓인다. 앱이 정해 둔 창 배치가 사라진다
 - 앱별 구역 기억은 구역이 이기므로, 앱이 자기 위치에 창을 연 뒤 구역으로 한 번 움직이는 것이 보일 수 있다
 - 관리자 권한 자동 실행(CFG-08 + CFG-11)은 exe 바꿔치기로 UAC 를 우회당할 수 있다(CFG-08 「보안 위험」)
@@ -226,6 +240,8 @@ Tessella 는 두 가지 일을 하는 Windows 창 관리 앱이다. 하나는 �
 ## 8. 참고 자료
 
 - AquaSnap — AquaMagnet: https://help.nurgo-software.com/article/96-aquasnap-configuration-aquamagnet
+- AquaSnap — 설정 항목 전체(도킹·AquaGlue·AquaStretch·AquaShake·단축키·마우스): https://help.nurgo-software.com/category/83-configuration
+- Windows 11 창 스냅 설정: https://support.microsoft.com/ko-kr/windows/snap-your-windows-885a9b1e-a983-a3b1-16cd-c531795e6241
 - PowerToys — FancyZones: https://learn.microsoft.com/en-us/windows/powertoys/fancyzones
 - KoEnVue(`E:\dev\KoEnVue`) — 관리자 권한 실행: `docs/dev-notes/2026-05-27-admin-elevation.md`, 업데이트 확인: `App/Update/`·`Core/Http/HttpClientLite.cs`, 설정 파일 처리: `docs/config-reference.md`
 - 뺀 기능의 참고 자료(AquaSnap 도킹·Glue·Shake·단축키, PowerToys Always On Top·Workspaces·Crop And Lock 등)는 2026-12-12 이전 git 기록에 있다
