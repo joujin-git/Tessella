@@ -421,16 +421,22 @@ internal sealed class DragController : IDisposable
         _session = null;
         _host.StopTimer(TimerTick);
         _host.StopTimer(TimerIndicator);
-        _preview.Hide();
-        _zones.Hide();
+        // 숨기고 그림판도 놓는다 — 모니터 크기 그림판(≈ 20MB)을 끌기 사이에 붙잡지 않는다.
+        _preview.Trim();
+        _zones.Trim();
         // 삼키던 보조 버튼이 아직 눌려 있으면 훅 스레드가 뗌까지 삼킨 뒤에 푼다(ZONE-01).
         _hook.RequestUninstall();
         if (s is not null)
         {
             double ms = Stopwatch.GetElapsedTime(s.StartedAt).TotalMilliseconds;
-            Log.Debug($"drag {reason} after {ms:F0} ms");
+            // GDI 객체 수 — 오래 써도 새는 것이 없는지 보려고 적는다(2026-12-15 반복 시험).
+            uint gdi = PInvoke.GetGuiResources(PInvoke.GetCurrentProcess(), Windows.Win32.System.Threading.GET_GUI_RESOURCES_FLAGS.GR_GDIOBJECTS);
+            Log.Debug($"drag {reason} after {ms:F0} ms (gdi objects {gdi}, managed heap {GC.GetTotalMemory(false) / 1024} KB, gen0 collections {GC.CollectionCount(0)})");
         }
         if (!apply) _drop = null;
+        // 끌기마다 작은 쓰레기(창 정보 문자열 등 약 50KB)가 생기는데 NativeAOT GC 는 처음 수거 기준이 커서 한참 수거하지 않는다 —
+        // 상주 메모리가 그만큼 커진다(2026-12-15 반복 시험: 96회 동안 수거 0번). 끌기가 끝난 조용한 때 힙이 8MB 를 넘으면 수거한다(1~2ms).
+        if (GC.GetTotalMemory(false) > 8L * 1024 * 1024) GC.Collect();
     }
 
     public void OnDropTimer()

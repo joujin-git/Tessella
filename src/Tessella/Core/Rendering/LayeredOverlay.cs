@@ -132,18 +132,14 @@ internal sealed unsafe class LayeredOverlay : IDisposable
         _visible = true;
     }
 
-    private bool EnsureSurface(int width, int height)
+    /// <summary>
+    /// Direct2D 렌더 타깃은 창마다 한 번만 만들어 계속 쓴다(그림판이 바뀌면 BindDC 로 다시 묶는다).
+    /// 소프트웨어 DC 렌더 타깃은 안에서 GDI 객체 2개를 만들고, 렌더 타깃을 놓아도 그것이 풀리지 않았다 —
+    /// 크기가 바뀔 때마다 다시 만들던 처음 코드는 GDI 객체가 계속 늘었다(2026-12-15 반복 시험 90회: 16→102).
+    /// </summary>
+    private bool EnsureTarget()
     {
-        if (_target is not null && width <= _surfaceWidth && height <= _surfaceHeight)
-        {
-            _width = width;
-            _height = height;
-            return true;
-        }
-        ReleaseSurface();
-        // 조금 넉넉히 잡아 크기 조절 중 몇 px 씩 커질 때마다 다시 만들지 않게 한다.
-        int surfaceWidth = (width + 255) / 256 * 256, surfaceHeight = (height + 255) / 256 * 256;
-
+        if (_target is not null) return true;
         if (_factory is null)
         {
             var iid = typeof(ID2D1Factory).GUID;
@@ -156,6 +152,43 @@ internal sealed unsafe class LayeredOverlay : IDisposable
             }
             _factory = (ID2D1Factory)factory;
         }
+        var props = new D2D1_RENDER_TARGET_PROPERTIES
+        {
+            type = D2D1_RENDER_TARGET_TYPE.D2D1_RENDER_TARGET_TYPE_SOFTWARE, // 그래픽 드라이버 캐시 흔적을 남기지 않게(위 설명)
+            pixelFormat = new D2D1_PIXEL_FORMAT
+            {
+                format = DXGI_FORMAT.DXGI_FORMAT_B8G8R8A8_UNORM,
+                alphaMode = D2D1_ALPHA_MODE.D2D1_ALPHA_MODE_PREMULTIPLIED,
+            },
+            dpiX = 96,
+            dpiY = 96,
+        };
+        try
+        {
+            _factory.CreateDCRenderTarget(in props, out ID2D1DCRenderTarget target);
+            _target = target;
+            return true;
+        }
+        catch (COMException ex)
+        {
+            Log.Error($"CreateDCRenderTarget failed 0x{ex.HResult:X8}");
+            return false;
+        }
+    }
+
+    /// <summary>그림판(32비트 DIB) — 필요한 크기보다 작을 때만 다시 만든다.</summary>
+    private bool EnsureSurface(int width, int height)
+    {
+        if (!EnsureTarget()) return false;
+        if (!_memDc.IsNull && width <= _surfaceWidth && height <= _surfaceHeight)
+        {
+            _width = width;
+            _height = height;
+            return true;
+        }
+        ReleaseSurface();
+        // 조금 넉넉히 잡아 크기 조절 중 몇 px 씩 커질 때마다 다시 만들지 않게 한다.
+        int surfaceWidth = (width + 255) / 256 * 256, surfaceHeight = (height + 255) / 256 * 256;
 
         var bmi = new BITMAPINFO();
         bmi.bmiHeader.biSize = (uint)sizeof(BITMAPINFOHEADER);
@@ -174,29 +207,6 @@ internal sealed unsafe class LayeredOverlay : IDisposable
             return false;
         }
         _oldBitmap = PInvoke.SelectObject(_memDc, (HGDIOBJ)_bitmap.Value);
-
-        var props = new D2D1_RENDER_TARGET_PROPERTIES
-        {
-            type = D2D1_RENDER_TARGET_TYPE.D2D1_RENDER_TARGET_TYPE_SOFTWARE, // 그래픽 드라이버 캐시 흔적을 남기지 않게(위 설명)
-            pixelFormat = new D2D1_PIXEL_FORMAT
-            {
-                format = DXGI_FORMAT.DXGI_FORMAT_B8G8R8A8_UNORM,
-                alphaMode = D2D1_ALPHA_MODE.D2D1_ALPHA_MODE_PREMULTIPLIED,
-            },
-            dpiX = 96,
-            dpiY = 96,
-        };
-        try
-        {
-            _factory.CreateDCRenderTarget(in props, out ID2D1DCRenderTarget target);
-            _target = target;
-        }
-        catch (COMException ex)
-        {
-            Log.Error($"CreateDCRenderTarget failed 0x{ex.HResult:X8}");
-            ReleaseSurface();
-            return false;
-        }
         _width = width;
         _height = height;
         _surfaceWidth = surfaceWidth;
@@ -204,6 +214,14 @@ internal sealed unsafe class LayeredOverlay : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// 그림판을 놓는다(렌더 타깃은 둔다). 끌기가 끝나면 부른다 — 큰 그림판(모니터 하나 크기 ≈ 20MB)을 상주하는 동안 붙잡지 않으려고.
+    /// </summary>
+    public void Trim()
+    {
+        Hide();
+        ReleaseSurface();
+    }
     private void ReleaseTarget()
     {
         if (_target is not null)
@@ -215,7 +233,6 @@ internal sealed unsafe class LayeredOverlay : IDisposable
 
     private void ReleaseSurface()
     {
-        ReleaseTarget();
         if (!_memDc.IsNull)
         {
             if (!_oldBitmap.IsNull) PInvoke.SelectObject(_memDc, _oldBitmap);
@@ -235,6 +252,7 @@ internal sealed unsafe class LayeredOverlay : IDisposable
     {
         Hide();
         ReleaseSurface();
+        ReleaseTarget();
         WindowHost.Destroy(_hwnd);
         _hwnd = default;
     }

@@ -58,3 +58,4 @@ BitBlt
 GetDIBits
 BITMAPINFO
 ROP_CODE
+GetGuiResources

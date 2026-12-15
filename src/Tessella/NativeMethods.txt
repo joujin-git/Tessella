@@ -188,3 +188,4 @@ WinHttpCloseHandle
 WinHttpSetTimeouts
 WINHTTP_*
 ShowWindowAsync
+GetGuiResources

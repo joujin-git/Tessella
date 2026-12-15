@@ -53,6 +53,9 @@ internal sealed unsafe class PreviewOverlay : IDisposable
 
     public void Hide() => _overlay.Hide();
 
+    /// <summary>끌기가 끝나면 그림판을 놓는다(메모리).</summary>
+    public void Trim() => _overlay.Trim();
+
     public void Dispose() => _overlay.Dispose();
 }
 
@@ -133,6 +136,13 @@ internal sealed unsafe class ZoneOverlay : IDisposable
     public void Hide()
     {
         _overlay.Hide();
+        _drawn = (default, -2, -2, false, 0);
+    }
+
+    /// <summary>끌기가 끝나면 그림판을 놓는다(메모리).</summary>
+    public void Trim()
+    {
+        _overlay.Trim();
         _drawn = (default, -2, -2, false, 0);
     }
 

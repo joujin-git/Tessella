@@ -75,6 +75,8 @@ internal static unsafe class Program
         if (!experiments) PrepareWork(exe!);
         _ui = new TestUi();
         var backdrops = new List<HWND>();
+        int repeat = int.TryParse(Arg(args, "--repeat"), out int rp) && rp > 1 ? rp : 1;
+        Res startRes = default;
         try
         {
             // 사용자 창이 붙을 후보로 끼어들지 않게 모든 모니터에 최대화 창을 깐다(최대화 창은 후보가 아니고, 아래 창을 가린다).
@@ -94,6 +96,9 @@ internal static unsafe class Program
                 scenarios = [];
             }
 
+            if (repeat > 1) scenarios = Enumerable.Repeat(scenarios, repeat).SelectMany(x => x).ToList();
+            startRes = Resources();
+            if (_tessella is not null) Console.WriteLine($"tessella resources at start: {startRes}");
             foreach (var s in scenarios)
             {
                 Console.Write($"- {s.Name} ... ");
@@ -111,6 +116,7 @@ internal static unsafe class Program
                     detail = ex.GetType().Name + ": " + ex.Message;
                 }
                 Results.Add((s.Name, pass, detail));
+                if (repeat > 1 && Results.Count % (scenarios.Count / repeat) == 0) Console.WriteLine($"  round {Results.Count / (scenarios.Count / repeat)}: {Resources()}");
                 Console.WriteLine(pass ? $"PASS {detail}" : $"FAIL {detail}");
                 if (_tessella is { HasExited: true })
                 {
@@ -121,6 +127,15 @@ internal static unsafe class Program
         }
         finally
         {
+            if (_tessella is { HasExited: false })
+            {
+                // 오래 써도 새는 것이 없는지 — 끝날 때 GDI·USER 객체와 메모리를 시작 때와 비교한다(반복 실행 --repeat 와 함께 본다).
+                var endRes = Resources();
+                Console.WriteLine($"tessella resources at end:   {endRes}");
+                if (repeat > 1)
+                    Results.Add(("resources-stable", endRes.Gdi - startRes.Gdi < 50 && endRes.User - startRes.User < 50,
+                        $"gdi {startRes.Gdi}->{endRes.Gdi}, user {startRes.User}->{endRes.User}, private MB {startRes.PrivateMb}->{endRes.PrivateMb}"));
+            }
             if (!experiments) StopTessella();
             if (swap) PInvoke.SwapMouseButton(false);
             // 테스트가 중간에 멈춰도 Windows 스냅 설정은 시작할 때 값으로 돌려 둔다.
@@ -191,6 +206,19 @@ internal static unsafe class Program
 
     public static void WriteConfig(string json) =>
         File.WriteAllText(Path.Combine(_work, "Tessella_config.json"), json, new UTF8Encoding(false));
+
+    private readonly record struct Res(uint Gdi, uint User, long PrivateMb)
+    {
+        public override string ToString() => $"gdi={Gdi} user={User} privateMB={PrivateMb}";
+    }
+
+    private static Res Resources()
+    {
+        if (_tessella is null || _tessella.HasExited) return default;
+        _tessella.Refresh();
+        var h = new HANDLE(_tessella.Handle);
+        return new Res(PInvoke.GetGuiResources(h, Windows.Win32.System.Threading.GET_GUI_RESOURCES_FLAGS.GR_GDIOBJECTS), PInvoke.GetGuiResources(h, Windows.Win32.System.Threading.GET_GUI_RESOURCES_FLAGS.GR_USEROBJECTS), _tessella.PrivateMemorySize64 / (1024 * 1024));
+    }
 
     public static string StatePath => Path.Combine(_work, "Tessella_state.json");
 
