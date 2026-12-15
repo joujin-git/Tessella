@@ -1,6 +1,6 @@
 ---
 name: verifier
-description: Tessella 의 build/publish/test 자동 검증 담당. 코드 변경 후 commit 직전, 또는 release 직전에 호출. dotnet build + dotnet publish -c Release -r win-x64 (NativeAOT) + 단위 테스트 실행. 결과를 메인 세션에 짧게 보고. **창 조작 동작 검증은 못 함** — 자석 흡착·구역 맞추기·끄는 중 오른쪽 버튼·강제 종료 후 원복은 사람이 실제 데스크톱에서 확인해야 한다.
+description: Tessella 의 build/publish/test 자동 검증 담당. 코드 변경 후 commit 직전, 또는 release 직전에 호출. dotnet build + dotnet publish -c Release -r win-x64 (NativeAOT) + 단위 테스트 실행. 결과를 메인 세션에 짧게 보고. **창 조작 동작은 검증하지 않음** — 실제 커서를 움직이는 E2E(`tests/Tessella.E2E`)와 Sandbox 흔적 검사(`tools/TraceCheck`)는 메인 세션이 따로 돌린다(실행 중 사람이 마우스를 쓰면 안 되고 오래 걸린다).
 tools: Bash, Read, Glob, Grep
 model: sonnet
 ---
@@ -18,7 +18,7 @@ model: sonnet
 ## 작업 흐름
 
 ### 0. 프로젝트 구성
-- 솔루션 `Tessella.slnx` = 앱 `src/Tessella/Tessella.csproj` + 테스트 `tests/Tessella.Tests/Tessella.Tests.csproj`
+- 솔루션 `Tessella.slnx` = 앱 `src/Tessella/Tessella.csproj` + 테스트 `tests/Tessella.Tests/Tessella.Tests.csproj` + 실제 화면 끌기 테스트 `tests/Tessella.E2E/Tessella.E2E.csproj`(빌드만 — 실행하면 실제 커서가 움직임)
 - `spikes/`(결정용 실험)·`tools/`(개발 도구 — 아이콘 생성 `tools/IconGen` 등)는 솔루션 밖 — 이번 변경이 그 폴더를 건드렸을 때만 그 csproj 를 따로 빌드
 - 구성이 바뀌었으면(`git ls-files '*.slnx' '*.csproj'`) 위 경로 대신 실제 경로를 쓰고 보고에 적는다
 

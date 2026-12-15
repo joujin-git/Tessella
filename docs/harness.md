@@ -223,7 +223,7 @@ git 이 유일한 연결점이다.
 - SessionEnd 의 wip 커밋은 의미 없는 메시지로 묶인다 — 가능하면 `/wrap-up` 후 종료. SessionEnd 의 push 실패는 다음 SessionStart 의 「최근 hook 에러」로만 보인다
 - SessionEnd 의 「이 세션 파일만」 커밋은 Edit/Write 기록에 기댄다 — Bash/PowerShell 로 한 편집은 빠져 디스크에 남는다(안전한 쪽)
 - historian 자동 호출은 hook 으로 불가능 — `/wrap-up` 이나 메인 세션이 위임
-- **verifier 는 창 조작 동작을 검증하지 못한다** — 자석 흡착·구역 맞추기·끄는 중 오른쪽 버튼·강제 종료 후 원복은 사람이 실제 데스크톱에서 확인해야 한다. 포터블 흔적 검사(`docs/portable-design.md` 12절 — 기본은 Windows Sandbox, 멀티 모니터·혼합 DPI·실제 그래픽 카드 항목은 실제 데스크톱)도 사람이 Tessella 를 띄워 써 봐야 해서 자동 검증에 넣지 않는다. Tessella.exe 는 전역 입력 훅을 걸므로 서브에이전트가 자동 실행하지 않는다
+- **verifier 는 창 조작 동작을 검증하지 않는다** — 자석 흡착·구역 맞추기·끄는 중 오른쪽 버튼·강제 종료 후 원복은 실제 화면 끌기 테스트(`tests/Tessella.E2E` — 실제 커서를 움직임)로, 포터블 흔적 검사는 `tools/TraceCheck`(Windows Sandbox, 15~25분)로 메인 세션이 따로 돌린다(`docs/portable-design.md` 12절). 둘 다 다루지 못하는 것(터치·펜, 미리보기 모양, UAC 거부, 멀티 모니터·혼합 DPI·실제 그래픽 카드의 흔적 등)은 사람이 확인한다(`docs/roadmap.md` 진행 상태). Tessella.exe 는 전역 입력 훅을 걸므로 서브에이전트가 자동 실행하지 않는다
 - 적대적 검증은 같은 모델이 같은 코드를 다시 읽는 방식이라 공통 오독은 못 거른다 — 빌드 게이트와 사람의 실행 확인이 보완
 - transcript 발췌는 Claude Code 내부 transcript 형식에 의존 — 버전업으로 깨지면 turn 블록에 `(text 응답 없음 …)` 마커가 반복된다
 - `.claude/state/` 는 git 추적 안 함 — 장비마다 따로 (의도된 동작)

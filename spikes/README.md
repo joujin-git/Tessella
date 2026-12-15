@@ -45,16 +45,16 @@ pwsh -NoProfile -File spikes/D2DTrace/Measure-Trace.ps1 -Exe spikes/D2DTrace/bin
 | `sw` — 하드웨어 지원 "아니오" | 변화 없음 | 변화 없음 | 0건 (잡음 507건) |
 
 - HWND 렌더 타깃이 쓴 기본 어댑터(DXGI 0번)는 **NVIDIA RTX 4060** 이었다
-- → **Direct2D(그래픽 카드 사용)로 결정** (portable-design.md 11절)
+- → **Direct2D(그래픽 카드 사용)로 결정** (portable-design.md 11절). 2026-12-15 Sandbox 흔적 검사에서 AMD 셰이더 캐시가 나와 소프트웨어 그리기로 바꿨다(아래 AMD 항목)
 
 **아직 확인하지 않은 것 — 해당 기능을 만들 때 이 스크립트로 다시 잰다**
 - 글자 그리기(DirectWrite), Direct2D 효과(흐림 등), 비트맵 — 이번에는 사각형·타원만 그렸다
-- AMD·Intel 그래픽이 기본 어댑터인 장비 — 이 노트북은 NVIDIA 가 0번이었다
-- 앱 전체의 흔적 — portable-design.md 12절 방식으로 P1 에서 잰다. 기본은 이 PC 의 Windows Sandbox(2026-12-15부터 — 아래 SandboxTrace)이고, 그래픽 카드 캐시는 Sandbox 안 그래픽이 가상화된 연결이라 실제 데스크톱에서 이 스크립트로 다시 잰다
+- AMD·Intel 그래픽이 기본 어댑터인 장비 — 이 노트북은 NVIDIA 가 0번이었다. → 2026-12-15 Sandbox(AMD 가 보임) 흔적 검사에서 그래픽 카드 그리기가 `%LOCALAPPDATA%\AMD\DxCache\*.parc` 를 남겼다(Tessella 프로세스, 프로세스별 기록) → 소프트웨어 그리기로 바꿨다. Intel 은 확인하지 않았다
+- 앱 전체의 흔적 — portable-design.md 12절 방식으로 P1 에서 잰다(→ 2026-12-15 `tools/TraceCheck` 로 했다). 기본은 이 PC 의 Windows Sandbox(2026-12-15부터 — 아래 SandboxTrace)이고, 그래픽 카드 캐시는 Sandbox 안 그래픽이 가상화된 연결이라 실제 데스크톱에서 이 스크립트로 다시 잰다
 
 ## SandboxTrace — 이 PC 의 Windows Sandbox 에서 흔적 검사가 되는가
 
-`Run-InSandbox.ps1` 은 Sandbox **안에서** 돌린다(Windows PowerShell 5.1 — 그래서 ASCII 로만 썼다). HKCU 전체·`HKLM\SOFTWARE`·AppData 셋·ProgramData·예약 작업 폴더·exe 폴더를 기록하고, 잡음 대조군(20초 대기) → Tessella.exe → 양성 대조군(일부러 남기는 흔적 5건) 순서로 전후를 비교해 `C:\T\out\report.txt` 에 적는다. 호스트 쪽은 아래처럼 손으로 했다(호스트 스크립트는 P1 에서 만든다).
+`Run-InSandbox.ps1` 은 Sandbox **안에서** 돌린다(Windows PowerShell 5.1 — 그래서 ASCII 로만 썼다). HKCU 전체·`HKLM\SOFTWARE`·AppData 셋·ProgramData·예약 작업 폴더·exe 폴더를 기록하고, 잡음 대조군(20초 대기) → Tessella.exe → 양성 대조군(일부러 남기는 흔적 5건) 순서로 전후를 비교해 `C:\T\out\report.txt` 에 적는다. 호스트 쪽은 아래처럼 손으로 했다(호스트 스크립트는 그 뒤 `tools/TraceCheck/Invoke-TraceCheck.ps1` 로 만들었다).
 
 ```powershell
 wsb start --raw                                            # → {"Id": "..."}  창 없이 2초
@@ -68,7 +68,7 @@ wsb stop --id <Id>
 
 **결과 (2026-12-15, Windows 11 Enterprise 26100 Sandbox, 앱 0.8.114.0, 대상 = 뼈대 Tessella.exe)**
 - 절차는 전부 동작했다. `wsb connect` 를 하기 전에는 `-r ExistingLogin` 이 「로그온 세션이 없습니다(0x80070520)」 로 실패하고 `-r System` 만 됐다
-- Sandbox 사용자 `WDAGUtilityAccount` 는 관리자 권한이고 `wpr -status` 가 바로 돈다 → 프로세스별 기록(ETW)을 UAC 없이 Sandbox 안에서 쓸 수 있다(실제 기록은 아직)
+- Sandbox 사용자 `WDAGUtilityAccount` 는 관리자 권한이고 `wpr -status` 가 바로 돈다 → 프로세스별 기록(ETW)을 UAC 없이 Sandbox 안에서 쓸 수 있다(이 실험에서는 실제로 기록하지 않았다 — 뒤의 `tools/TraceCheck` 가 `logman` 으로 기록한다)
 - Sandbox 안에도 그래픽 카드가 보인다(AMD Radeon 610M·NVIDIA RTX 4060 Laptop, 가상화된 연결). 화면은 원격 디스플레이 하나, 2560×1600
 - 한 번 기록 = 614,587건, 42초
 - 양성 대조군: HKCU 키·값, `%APPDATA%` 폴더·파일, `%LOCALAPPDATA%` 파일 — **5건 중 5건** 잡힘

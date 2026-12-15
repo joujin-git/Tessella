@@ -21,11 +21,12 @@ pwsh tools/TraceCheck/Invoke-TraceCheck.ps1 `
 
 1. 기다림(Settle) → 기준 기록 → 30초 잡음 대조군
 2. 프로세스별 기록(ETW) 시작 — Windows 내장 `logman` 으로 커널 레지스트리(값 쓰기·지우기, 키 만들기·지우기, 보안)와 커널 파일(만들기·쓰기·지우기·이름 바꾸기) 기록
-3. 실행 1: 기본 설정으로 실행(기본 설정 파일·트레이 아이콘·업데이트 확인) → 자동 실행 켜기(작업 생성) → Windows 스냅 끄기 → 일시 정지·재개 → 설정 파일 열기(메모장) → 기본값 복원 → 흔적 제거 → 종료
+3. 실행 1: 기본 설정으로 실행(기본 설정 파일·트레이 아이콘) → 자동 실행 켜기(작업 생성) → Windows 스냅 끄기 → 일시 정지·재개 → 설정 파일 열기(메모장) → 기본값 복원 → 흔적 제거 → 종료
 4. 실행 2: 실제 화면 끌기 테스트 전체(`tests/Tessella.E2E`)
 5. 실행 3: 마우스 버튼을 바꾼(왼손잡이) 상태로 구역·흡착 테스트 일부
 6. 실행 4: 읽기 전용 폴더(공유 폴더)에서 직접 실행 — 파일이 생기지 않고 Windows 스냅 끄기가 켜지지 않아야 한다
-7. 기록을 멈추고 전후 비교, 양성 대조군(일부러 남긴 레지스트리 키·파일이 잡히는지), ETW 를 `tracerpt` 로 풀어 Tessella 프로세스의 쓰기만 골라 적는다
+7. 실행 5: 업데이트 확인을 켜고(`updateCheckEnabled: true` — 기본은 끔) 실행
+8. 기록을 멈추고 전후 비교, 양성 대조군(일부러 남긴 레지스트리 키·파일이 잡히는지), ETW 를 `tracerpt` 로 풀어 Tessella 프로세스의 쓰기만 골라 적는다
 
 ## 결과 (`<결과 폴더>\result\`)
 
@@ -35,6 +36,7 @@ pwsh tools/TraceCheck/Invoke-TraceCheck.ps1 `
 | `snap-noise.txt` / `snap-tessella.txt` / `snap-positive.txt` | 전후 비교 전체 목록(잡음 대조군 / Tessella 실행 구간 / 양성 대조군) |
 | `etw-registry.txt` / `etw-file.txt` | Tessella 프로세스가 직접 쓴 레지스트리·파일 전체(횟수와 함께) |
 | `e2e.txt` / `e2e-swap.txt` | 끌기 테스트 결과 |
+| `tessella-log-update.txt` | 실행 5(업데이트 확인 켬)의 Tessella 로그 |
 
 ## 판정
 
