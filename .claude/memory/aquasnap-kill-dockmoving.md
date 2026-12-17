@@ -5,10 +5,12 @@ metadata:
   node_type: memory
   type: project
   originSessionId: fc6dbde9-8633-495f-a034-bccfea2d298b
-  modified: 2026-12-15T10:52:31.454Z
+  modified: 2026-12-17T05:17:41.219Z
 ---
 
 이 PC 에는 AquaSnap(`C:\Program Files (x86)\AquaSnap`, 관리자 권한으로 실행됨 — 일반 권한으로는 경로를 못 읽고 못 끈다)이 돈다. AquaSnap 은 실행 중 `SPI_SETDOCKMOVING`·`SPI_SETSNAPSIZING` 을 저장하지 않는 방식으로 0 으로 둔다. 2026-12-15 에 `taskkill /F`(관리자 권한)로 끄자 레지스트리(`HKCU\Control Panel\Desktop` DockMoving·SnapSizing = 1)와 실제 값(0)이 달라졌고, Windows 화면 끝 스냅이 동작하지 않아 E2E 대조군이 실패했다.
+
+2026-12-17: 사용자가 AquaSnap 을 안 쓰기로 하고 지금 C: 에서 제거했다(`winget remove NurgoSoftware.AquaSnap`, [[fancyzones-windows-snap-combo]]). G_P 에는 아직 설치돼 있어 VHDX 교체 뒤에는 다시 돌아오고 로그인 때 자동 실행된다 — E2E 전에 실행 여부부터 본다. 없으면 아래 「다시 켠다」 단계는 하지 않는다.
 
 **Why:** 실제 화면 테스트(tests/Tessella.E2E)에서 「Windows 스냅 존중」·CFG-07 실험의 대조군이 이 값에 기댄다. 모르면 측정이 틀린 것을 Tessella 결함으로 오인한다 [[negative-result-verify-instrument]].
 
