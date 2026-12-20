@@ -9,7 +9,7 @@
 - `docs/features.md` — 기능 명세 (기능 ID, 출처, 동작, 입력 정리, 뺀 기능)
 - `docs/portable-design.md` — 포터블 요구사항과 Win32 구현 원칙 (자세한 내용)
 - `docs/roadmap.md` — 개발 단계 (P1~P4)와 단계별 완료 기준
-- `docs/harness.md` — Claude Code 하네스 (서브에이전트, hook, 슬래시 커맨드, 세션 기록 `docs/sessions/`)
+- `docs/harness.md` — Claude Code 하네스 (`/pickup`·`/verify`·`/wrap-up`, hook, 서브에이전트, 세션 기록 `docs/sessions/`)
 
 기능을 구현하거나 바꿀 때는 해당 기능 ID(예: `MAG-01`)를 커밋 메시지와 관련 코드 주석에 남긴다.
 
@@ -55,5 +55,6 @@
 
 ## 작업 흐름
 
-- 빌드는 항상 둘 다 한다: `dotnet build`(debug)와 `dotnet publish`(Release AOT). 한쪽만 하면 release exe가 낡는다
+- 새 기능이나 규칙에 닿는 큰 변경은 구현 전에 `docs/plans/YYYY-MM-DD-<주제>.md`에 설계를 쓰고 사용자 승인을 받는다
+- 빌드는 항상 둘 다 한다: `dotnet build`(debug)와 `dotnet publish`(Release AOT). 한쪽만 하면 release exe가 낡는다. 코드 커밋 전에 `/verify`로 테스트까지 함께 돌린다
 - 커밋하면 푸시까지 한다. 턴 끝의 Stop hook이 미푸시 커밋을 자동으로 push한다

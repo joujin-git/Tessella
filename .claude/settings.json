@@ -3,14 +3,14 @@
   "model": "opus",
   "fastMode": false,
   "effortLevel": "xhigh",
-  "alwaysThinkingEnabled": true,
   "showThinkingSummaries": true,
-  "showTurnDuration": true,
   "spinnerTipsEnabled": false,
-  "awaySummaryEnabled": true,
   "language": "korean",
-  "includeCoAuthoredBy": false,
-  "autoMemoryEnabled": true,
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
   "permissions": {
     "deny": [
       "Bash(git push --force:*)",
@@ -24,34 +24,14 @@
     ]
   },
   "autoMemoryDirectory": "E:/dev/Tessella/.claude/memory",
-  "env": {
-    "CLAUDE_CODE_USE_POWERSHELL_TOOL": "1"
-  },
-  "statusLine": {
-    "type": "command",
-    "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File ${CLAUDE_PROJECT_DIR}/.claude/hooks/statusline.ps1",
-    "timeout": 5
-  },
   "hooks": {
     "SessionStart": [
       {
-        "matcher": "*",
         "hooks": [
           {
             "type": "command",
-            "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File ${CLAUDE_PROJECT_DIR}/.claude/hooks/session-start.ps1",
-            "timeout": 20
-          }
-        ]
-      }
-    ],
-    "PreCompact": [
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File ${CLAUDE_PROJECT_DIR}/.claude/hooks/pre-compact.ps1",
+            "command": "pwsh",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${CLAUDE_PROJECT_DIR}/.claude/hooks/session-start.ps1"],
             "timeout": 20
           }
         ]
@@ -59,11 +39,11 @@
     ],
     "Stop": [
       {
-        "matcher": "*",
         "hooks": [
           {
             "type": "command",
-            "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File ${CLAUDE_PROJECT_DIR}/.claude/hooks/stop-record.ps1",
+            "command": "pwsh",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${CLAUDE_PROJECT_DIR}/.claude/hooks/stop.ps1"],
             "timeout": 60
           }
         ]
@@ -71,24 +51,12 @@
     ],
     "SessionEnd": [
       {
-        "matcher": "*",
         "hooks": [
           {
             "type": "command",
-            "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File ${CLAUDE_PROJECT_DIR}/.claude/hooks/session-end.ps1",
+            "command": "pwsh",
+            "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${CLAUDE_PROJECT_DIR}/.claude/hooks/session-end.ps1"],
             "timeout": 60
-          }
-        ]
-      }
-    ],
-    "InstructionsLoaded": [
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File ${CLAUDE_PROJECT_DIR}/.claude/hooks/claude-md-size-check.ps1",
-            "timeout": 5
           }
         ]
       }

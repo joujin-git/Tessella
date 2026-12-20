@@ -1,39 +1,33 @@
 ---
 name: feedback-harness-design
-description: Tessella 의 Claude Code 하네스 설계 결정. KoEnVue 하네스(사용자가 인터뷰·재구성으로 확정한 것)를 가져와 맞춤. 변경 시 docs/harness.md 와 함께 갱신.
+description: Tessella 의 Claude Code 하네스 설계 결정 — 사용자가 확정한 것과 2026-12-20 공식 지침 기준 축소. 구성 자체는 docs/harness.md.
 metadata:
   node_type: memory
   type: feedback
+  originSessionId: effab671-f034-4e47-83e0-ca125e22969c
+  modified: 2026-12-20T05:00:34.902Z
 ---
 
-Tessella 하네스는 2026-12-11 사용자 요청("koenvue 프로젝트 참고해서 이 프로젝트 하네스 구성해줘")으로 KoEnVue 하네스를 가져와 Tessella 에 맞춘 것이다. KoEnVue 에서 사용자가 확정한 결정을 그대로 이어받는다.
+2026-12-11 KoEnVue 하네스를 가져와 시작했고, 2026-12-20 사용자 지시(「공식 클로드 코드 최신 사용 지침 참고해서 하네스 정비해줘. 불필요한 부분은 과감하게 정리해」)로 크게 줄였다. 지금 구성은 `docs/harness.md`.
 
-## 핵심 결정 (KoEnVue 에서 이어받음)
+## 사용자가 확정한 결정 (다시 묻지 않는다)
 
-- **모델**: `opus` alias + `fastMode: false`(품질 우선 — 키를 지우지 말고 false 로 명시). **`effortLevel: "xhigh"`**(사용자 결정 "항상 xhigh" — high 이하로 낮추자는 제안 금지)
-- **Thinking**: `alwaysThinkingEnabled: true`, 세션 effort 에 맞춘 적응형. 매 턴 주입 hook 없음
-- **단일 세션 + 서브에이전트**: Agent Team 안 씀(토큰 3–5배, resume 미지원). 큰 작업(리뷰·감사·릴리즈·설계비교·버그헌트)만 워크플로우 `/<name>` 수동 호출
-- **서브에이전트 6명**: explorer(haiku)·verifier(sonnet)·planner·reviewer·docs-keeper·historian(inherit=opus)
-- **hook**: SessionStart·PreCompact·Stop(턴당 1회)·SessionEnd·InstructionsLoaded + statusLine
-- **권한**: `permissions.deny` 로 비가역 git 명령(push --force/-f, reset --hard, filter-branch)만 차단. `--force-with-lease` 는 허용
-- **PR 없음**: main 직커밋 (1인 프로젝트)
-- **세션 기록**: `docs/sessions/YYYY-MM-DD.md`, 메모리는 `.claude/memory/`(git 추적) — C: 드라이브가 보안 정책으로 수시로 복원되기 때문(`Sync-Memory` 가 C:↔E: 동기화)
-- **attribution**: `includeCoAuthoredBy: false` — 커밋·PR 에 Co-Authored-By 줄을 넣지 않는다
+- 모델 `opus`, **`effortLevel: xhigh`**(「항상 xhigh」 — 낮추자는 제안 금지), `fastMode: false`(품질 우선, 키를 명시해 둔다)
+- 되돌릴 수 없는 git 명령(강제 푸시, 강제 되돌리기, filter-branch)은 deny. `--force-with-lease` 는 허용
+- main 직커밋, PR 없음, Co-Authored-By 없음. Agent Team 안 씀
+- 권한 모드(`defaultMode`)는 settings 에 넣지 않는다 — 사용자가 직접 고른다
+- 이어받기 명령은 GitHub 를 쓰는 모든 프로젝트에서 **`/pickup`** 으로 통일하고, GitHub 와 비교해 로컬을 최신으로 맞추는 과정을 포함한다(2026-12-20). 동기화 스크립트 `sync.ps1` 은 KoEnVue·QuantPilot 과 같은 파일이다
 
-## Tessella 에 맞춘 차이
+## 2026-12-20 에 없앤 것과 이유
 
-- **권한 모드(`defaultMode`)는 settings.json 에 넣지 않았다.** KoEnVue 는 `bypassPermissions` 를 settings 에 두지만, Claude 는 자기 권한 모드를 낮추는 설정을 직접 쓰지 않는다. 사용자가 원하면 직접 추가한다(docs/harness.md §1)
-- **규칙 이름**: KoEnVue 의 P1–P6 은 규칙이지만 Tessella 의 **P1~P4 는 개발 단계**(docs/roadmap.md). Tessella 규칙은 **포터블 절대 규칙 1~6**(CLAUDE.md). hook·에이전트 문구 모두 이 구분을 따른다
-- **CLAUDE.md 줄 제한 60**(KoEnVue 30) — 포터블 규칙·구현 원칙을 CLAUDE.md 에 직접 두기 때문. 값은 `_common.ps1` 의 `$ClaudeMdLineLimit`
-- **reviewer 점검표**는 아직 코드가 없어 reviewer.md 안에 grep 점검표로 둔다. invariant 가 늘면 `docs/conventions.md` 로 옮긴다
-- **doc-sync 매핑**은 코드 폴더 구조가 정해지면 `Get-DocSyncReminders` 에 폴더별 규칙을 추가한다
+- 워크플로우 5개·`/harness-status`·`/cleanup-worktrees`·`/sync-docs`: Tessella 에서 실행한 적이 없거나 다른 것과 겹침
+- `/plan` 스킬·planner·explorer: 내장 `/plan`·Plan·Explore 와 겹침(스킬이 내장 `/plan` 을 가리고 있었다)
+- historian·verifier: 대화를 모르는 서브에이전트보다 `/wrap-up` 에서 직접 쓰는 쪽이 정확하고, 빌드는 `/verify` 스킬이면 코드 커밋 전에 Claude 가 스스로 부른다
+- InstructionsLoaded·PreCompact hook: 출력이 Claude 에 전달되지 않는 이벤트였다
+- 매 턴 `docs/sessions/` 자동 기록: 늘 미커밋 상태를 만들어 GitHub 에서 받을 때 겹치고, 공개 저장소에 대화 발췌가 올라갔다. 이 PC 전용 `.claude/state/turns.log` 로 옮김
 
-**Why**: 사용자가 KoEnVue 에서 인터뷰·재구성을 거쳐 확정한 운영 방식을 Tessella 에서도 그대로 쓰길 원함.
+**Why:** 효과가 없는 장치가 오래 남아 있었다 — 스킬의 자동 실행 표기 오류(`!` 앞의 백틱)를 「도구 한계」로 보고 주의문만 붙여 두었던 것이 대표 사례([[tool-limit-verify-first]]).
 
-**How to apply**: 위 결정을 다시 묻지 말 것. 일상적 하네스 수정(설정 정합·버그 수정·문서 정합)은 바로 진행. 이 결정과 충돌하는 변경(Agent Team, 자동 PR, effort 낮추기, fastMode 켜기)이나 비가역·권한 약화(permissions.deny 완화 등)는 먼저 확인.
+**How to apply:** 하네스에 넣기 전에 Claude 가 이미 아는 것인지, 내장 기능에 있는지, 그 이벤트가 출력을 받는지 공식 문서(code.claude.com/docs)로 확인한다. 설정 정합·버그 수정은 바로 진행하고, 위 확정 결정과 충돌하거나 권한을 느슨하게 하는 변경은 먼저 묻는다.
 
-## 관련 메모리
-
-- [[user-role]]
-- [[feedback-workflow-rules]]
-- [[os-dependent-accept]]
+관련: [[user-role]] · [[feedback-workflow-rules]] · [[os-dependent-accept]]
