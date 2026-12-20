@@ -58,7 +58,6 @@ function Sync-FromRemote {
     if (-not $branch) { return 'BLOCKED — 브랜치가 아닌 특정 커밋에 있습니다(detached HEAD).' }
 
     # 비교 대상: 이 브랜치의 upstream, 없으면 원격의 기본 브랜치.
-    $upstream = Invoke-Git rev-parse --abbrev-ref --symbolic-full-name '@{u}'
     $remote = (Invoke-Git config --get "branch.$branch.remote").Text
     if (-not $remote -or $remote -eq '.') {
         $remotes = (Invoke-Git remote).Lines
@@ -72,6 +71,7 @@ function Sync-FromRemote {
         return "FETCH_FAILED — GitHub 에 연결하지 못해 최신인지 확인하지 못했습니다($remote). 로컬은 바꾸지 않았습니다."
     }
 
+    $upstream = Invoke-Git rev-parse --abbrev-ref --symbolic-full-name '@{u}'   # fetch 뒤에 봐야 방금 생긴 원격 브랜치도 잡힌다
     if ($upstream.Ok) { $target = $upstream.Text }
     else {
         $head = Invoke-Git rev-parse --abbrev-ref "$remote/HEAD"

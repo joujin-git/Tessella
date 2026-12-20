@@ -12,7 +12,7 @@ metadata:
 
 2026-12-11 사례: `D:\1.bat` 을 19:57 에 실행해 E: 쪽(폴더 이름 변경, E:\Sandbox) 은 남았지만, C: 쪽 결과(Windows Sandbox 켜기, `~/.claude/projects` 이름 변경, `~/.claude.json` 신뢰 항목 옮기기)와 전역 git 설정(`~/.gitconfig` 자체가 없음)이 모두 사라져 있었다. 커밋이 "Author identity unknown" 으로 실패하는 상태였다. 원인은 정기 복원이 아니라 Sandbox 켜기 뒤 무한 재부팅을 사용자가 PE 의 C_a 초기화로 복구한 것([[vhd-native-boot-sandbox]]).
 
-**Why:** Stop hook 의 자동 커밋·푸시가 전역 git 작성자 정보에 기댄다. 설정이 사라진 걸 모르면 커밋이 조용히 실패한다.
+**Why:** 커밋과 SessionEnd hook 의 자동 wip 커밋이 전역 git 작성자 정보에 기댄다. 설정이 사라진 걸 모르면 커밋이 조용히 실패한다.
 
 **How to apply:**
 - 세션 시작·재부팅 뒤에는 `git var GIT_AUTHOR_IDENT` 로 커밋 가능 여부부터 본다. 비어 있으면 이전 커밋 작성자(`git log -1 --format='%an <%ae>'`)와 같은 값으로, 사용자 확인 뒤 다시 설정한다(이메일은 GitHub noreply — 공개 저장소).

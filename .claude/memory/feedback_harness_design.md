@@ -16,7 +16,7 @@ metadata:
 - 되돌릴 수 없는 git 명령(강제 푸시, 강제 되돌리기, filter-branch)은 deny. `--force-with-lease` 는 허용
 - main 직커밋, PR 없음, Co-Authored-By 없음. Agent Team 안 씀
 - 권한 모드(`defaultMode`)는 settings 에 넣지 않는다 — 사용자가 직접 고른다
-- 이어받기 명령은 GitHub 를 쓰는 모든 프로젝트에서 **`/pickup`** 으로 통일하고, GitHub 와 비교해 로컬을 최신으로 맞추는 과정을 포함한다(2026-12-20). 동기화 스크립트 `sync.ps1` 은 KoEnVue·QuantPilot 과 같은 파일이다
+- 이어받기 명령은 GitHub 를 쓰는 모든 프로젝트에서 **`/pickup`** 으로 통일하고, GitHub 와 비교해 로컬을 최신으로 맞추는 과정을 포함한다(2026-12-20). 동기화 스크립트 `sync.ps1` 은 KoEnVue·QuantPilot 과 복사해 쓰는 공용 파일이라 한쪽이 고쳐지면 어긋난다(12-20 당일에도 한 번 어긋남) — 손댈 때 체크섬을 대조한다
 
 ## 2026-12-20 에 없앤 것과 이유
 

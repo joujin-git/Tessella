@@ -18,7 +18,7 @@ Claude Code 가 이 저장소에서 일하는 방식을 잡아 주는 설정 묶
 CLAUDE.md                     프로젝트 규칙 — 매 세션 읽힌다
 .claude/
 ├── settings.json             모델·권한·hook 연결
-├── rules/doc-sync.md         코드를 건드릴 때만 읽히는 규칙 — 바꾼 곳 → 같이 고칠 문서
+├── rules/doc-sync.md         코드나 .claude/ 를 건드릴 때만 읽히는 규칙 — 바꾼 곳 → 같이 고칠 문서
 ├── skills/                   pickup · verify · wrap-up
 ├── agents/
 │   ├── reviewer.md           포터블 규칙 점검표(읽기만)
@@ -40,13 +40,13 @@ docs/sessions/                세션 정리 기록
 | 양쪽에 서로 다른 커밋 | 바꾸지 않고 예상 충돌을 알린 뒤 묻는다 |
 | GitHub 에 연결 못 함 | 「확인하지 못했다」고 밝힌다 — 최신이라고 하지 않는다 |
 
-스크립트에는 프로젝트 이름·경로가 없다. KoEnVue·QuantPilot 과 같은 파일을 쓰므로 고치면 함께 옮긴다.
+스크립트에는 프로젝트 이름·경로가 없다. KoEnVue·QuantPilot 도 같은 스크립트를 복사해 쓴다 — 자동으로 맞춰지지 않으므로 한쪽을 고치면 나머지에도 복사한다.
 
 ## hook
 
 | hook | 하는 일 |
 |---|---|
-| SessionStart | 마지막 세션 정리의 위치, 올리지 않은 커밋, 저장소 밖에 쌓인 메모, 최근 hook 오류를 알린다. 해당할 때만 한 줄씩 |
+| SessionStart | 마지막 세션 정리의 위치, 올리지 않은 커밋, 저장소 밖에 쌓인 메모, 최근 3일 hook 오류(마지막 3건)를 알린다. 해당하는 것만 |
 | Stop (턴 끝) | 커밋을 GitHub 에 올린다(「커밋 = 푸시」). 실패하면 같은 커밋에 대해 한 번만 알린다. 응답 앞부분을 `.claude/state/turns.log` 에 한 줄 남긴다 |
 | SessionEnd | 커밋하지 않은 변경을 `wip:` 커밋으로 올린다. 같은 폴더에 다른 세션이 열려 있을 수 있으면 이 세션이 Edit/Write 로 고친 파일만 커밋하고 나머지는 남긴다. 판정은 `.claude/state/session-end-last.json` |
 

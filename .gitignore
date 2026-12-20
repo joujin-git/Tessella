@@ -486,7 +486,7 @@ $RECYCLE.BIN/
 .claude/settings.local.json
 CLAUDE.local.md
 
-# 비밀 파일 — Stop/SessionEnd hook 이 자동 커밋·push 하므로 실수로 올라가지 않게
+# 비밀 파일 — SessionEnd hook 이 자동 커밋·push 하므로 실수로 올라가지 않게
 *.env
 *.env.*
 secrets/
@@ -497,7 +497,7 @@ credentials*
 *.key
 *.pem
 
-# Claude Code 하네스 — 설정은 공유, 런타임 상태는 숨김 (docs/harness.md §2)
+# Claude Code 하네스 — 설정은 공유, 런타임 상태는 숨김 (docs/harness.md)
 .claude/worktrees/
 .claude/state/
 .claude/hooks/_tmp/
