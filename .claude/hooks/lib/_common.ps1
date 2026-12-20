@@ -28,8 +28,21 @@ function Write-HookContext([string]$EventName, [string]$Text) {
     @{ hookSpecificOutput = @{ hookEventName = $EventName; additionalContext = $Text } } | ConvertTo-Json -Compress
 }
 
+# 병합·리베이스 도중이거나 충돌이 남았거나 브랜치 밖이면 그 상태의 이름을, 아니면 아무것도 돌려주지 않는다.
+# 이때 커밋·푸시하면 충돌 표시(<<<<<<<)가 든 파일이 GitHub 에 올라가거나, 작업이 어느 브랜치에도 남지 않는다.
+function Get-UnfinishedGitWork {
+    $gitDir = git -C $Root rev-parse --absolute-git-dir
+    foreach ($m in 'MERGE_HEAD', 'rebase-merge', 'rebase-apply', 'CHERRY_PICK_HEAD', 'REVERT_HEAD') {
+        if (Test-Path -LiteralPath (Join-Path $gitDir $m)) { return $m }
+    }
+    if (git -C $Root ls-files --unmerged) { return '풀지 않은 충돌' }   # stash pop 충돌은 위 파일을 남기지 않는다
+    git -C $Root symbolic-ref --quiet HEAD *> $null
+    if ($LASTEXITCODE -ne 0) { return 'detached HEAD' }
+}
+
 # 올리지 않은 커밋을 GitHub 에 올린다. 실패하면 이유를, 올릴 것이 없거나 성공하면 아무것도 돌려주지 않는다.
 function Push-Commits {
+    if (Get-UnfinishedGitWork) { return }
     $count = git -C $Root rev-list --count '@{u}..HEAD' 2>$null
     if ($LASTEXITCODE -ne 0) { $count = git -C $Root rev-list --count HEAD --not --remotes 2>$null }   # 연결된 GitHub 브랜치가 없을 때
     if (-not [int]$count) { return }

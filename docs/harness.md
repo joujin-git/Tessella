@@ -48,7 +48,9 @@ docs/sessions/                세션 정리 기록
 |---|---|
 | SessionStart | 마지막 세션 정리의 위치, 올리지 않은 커밋, 저장소 밖에 쌓인 메모, 최근 3일 hook 오류(마지막 3건)를 알린다. 해당하는 것만 |
 | Stop (턴 끝) | 커밋을 GitHub 에 올린다(「커밋 = 푸시」). 실패하면 같은 커밋에 대해 한 번만 알린다. 응답 앞부분을 `.claude/state/turns.log` 에 한 줄 남긴다 |
-| SessionEnd | 커밋하지 않은 변경을 `wip:` 커밋으로 올린다. 같은 폴더에 다른 세션이 열려 있을 수 있으면 이 세션이 Edit/Write 로 고친 파일만 커밋하고 나머지는 남긴다. 판정은 `.claude/state/session-end-last.json` |
+| SessionEnd | 커밋하지 않은 변경을 `wip:` 커밋으로 올린다. 같은 폴더에 다른 세션이 열려 있을 수 있으면 이 세션이 Edit/Write 로 고친 파일만 커밋하고 나머지는 남긴다. worktree 에서 일한 세션이 끝날 때는 본 폴더를 건드리지 않는다. 판정은 `.claude/state/session-end-last.json` |
+
+병합·리베이스·stash 충돌을 풀던 중이거나 브랜치 밖이면 Stop 과 SessionEnd 모두 커밋·푸시하지 않고 `hook-errors.log` 에 남긴다. 2026-12-20 까지는 이때 충돌 표시(`<<<<<<<`)가 든 파일이 main 에 올라갈 수 있었다.
 
 hook 이 실패해도 작업은 막지 않고 `.claude/state/hook-errors.log` 에 남긴다. PowerShell 7(`pwsh`)이 필요하다.
 

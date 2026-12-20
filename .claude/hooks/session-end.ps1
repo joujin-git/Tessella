@@ -34,11 +34,25 @@ function Get-EditedFiles([string]$TranscriptPath) {
     }
 }
 
+# worktree 세션의 hook 도 본 폴더에서 돈다. 본 폴더의 변경은 그 세션 것이 아니다(worktree 의 작업은 그 폴더에 남는다).
+function Test-WorktreeSession([string]$Cwd) {
+    if (-not $Cwd) { return $false }
+    $top, $common = git -C $Cwd rev-parse --path-format=absolute --show-toplevel --git-common-dir 2>$null
+    if (-not $common) { return $false }
+    return [System.IO.Path]::GetFullPath($top) -ne $Root -and [System.IO.Path]::GetFullPath($common) -eq (Join-Path $Root '.git')
+}
+
 Invoke-Hook 'SessionEnd' {
     param($payload)
     $decision = 'clean'; $others = @(); $left = @()
     $dirty = @(git -C $Root -c core.quotepath=false status --porcelain --untracked-files=all | ForEach-Object { ($_.Substring(3) -split ' -> ')[-1].Trim('"') })
-    if ($dirty) {
+    $unfinished = Get-UnfinishedGitWork
+    if (Test-WorktreeSession $payload.cwd) { $decision = 'worktree-session' }
+    elseif ($dirty -and $unfinished) {
+        $decision = 'left-unfinished-git-work'; $left = $dirty
+        Write-HookError 'SessionEnd' "끝나지 않은 git 작업($unfinished)이 있어 커밋하지 않았다. 변경은 디스크에 남아 있다."
+    }
+    elseif ($dirty) {
         $message = "wip: session $(Get-Date -Format 'yyyy-MM-dd HH:mm') — session end ($($payload.reason))"
         $others = @(Get-OtherSessions $payload.transcript_path)
         if (-not $others) {
